@@ -1,0 +1,41 @@
+# Row 1 of the acceptance set: control-bit dependence, spec-04 section 5.
+#
+# The region instruction counts below are recorded from a listing, not chosen.
+# microbench-run --report-regions prints them in this syntax for every
+# architecture the binary holds; a run whose region disagrees with what is
+# recorded here fails instead of reporting a number taken through a region the
+# compiler changed.
+
+row.name = control-bit dependence
+row.entry = control_bits
+row.mechanism = the stall counter in the control bits is the producer latency minus the distance the compiler scheduled, so a chain with more independent work in it issues at a shorter cadence
+row.spec = spec-04 section 5
+row.unit = cycles per FFMA issued by one warp
+row.expected.kind = region-sass-stall-counts
+row.expected.source = the control bits of this binary's own region, decoded by trace::decode_sm89_control and summed by model::effective_stall
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = control_bits_chain1, control_bits_chain2, control_bits_chain3, control_bits_chain4
+
+launch.point.control_bits_chain1.threads = 32
+launch.point.control_bits_chain1.label = 1 dependent chain
+launch.point.control_bits_chain1.sm_80.instructions = 69
+launch.point.control_bits_chain1.sm_89.instructions = 69
+
+launch.point.control_bits_chain2.threads = 32
+launch.point.control_bits_chain2.label = 2 independent chains
+launch.point.control_bits_chain2.sm_80.instructions = 135
+launch.point.control_bits_chain2.sm_89.instructions = 135
+
+launch.point.control_bits_chain3.threads = 32
+launch.point.control_bits_chain3.label = 3 independent chains
+launch.point.control_bits_chain3.sm_80.instructions = 201
+launch.point.control_bits_chain3.sm_89.instructions = 201
+
+launch.point.control_bits_chain4.threads = 32
+launch.point.control_bits_chain4.label = 4 independent chains
+launch.point.control_bits_chain4.sm_80.instructions = 268
+launch.point.control_bits_chain4.sm_89.instructions = 268

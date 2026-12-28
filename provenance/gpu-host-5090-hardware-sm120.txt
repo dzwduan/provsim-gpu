@@ -1,0 +1,14 @@
+# Build and test result written by scripts/build-and-test.sh.
+machine-role: remote-gpu-host
+test-lane: hardware-sm120
+host-identity: blackwell.example
+operating-system: Linux 6.8.0-100-generic x86_64
+compiler-identity: GNU
+compiler-version: 11.4.0
+compiler-path: /usr/bin/g++
+cmake-version: 3.22.1
+build-type: Release
+recorded-at: 2026-08-24T09:06:15Z
+configure-status: 0
+build-status: 0
+test-status: 0

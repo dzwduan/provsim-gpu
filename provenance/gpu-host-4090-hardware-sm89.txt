@@ -1,0 +1,40 @@
+# Build and test result written by scripts/build-and-test.sh.
+machine-role: remote-gpu-host
+test-lane: hardware-sm89
+source-commit: 3ea85ad99dfbf26348d81e1becc1d757f2d0dde2
+source-dirty: clean
+host-identity: ada-02.example
+operating-system: Linux 5.15.0-190-generic x86_64
+compiler-identity: GNU
+compiler-version: 11.4.0
+compiler-path: /usr/bin/c++
+cmake-version: 3.22.1
+build-type: Release
+host-ipo: OFF
+host-native: OFF
+host-native-option: none
+host-pgo-mode: off
+host-pgo-directory: none
+host-pgo-options: none
+host-pgo-profile-files: 0
+cuda-compiler: $HOME/.local/cuda-12.6.3/bin/nvcc
+cuda-version: 12.6.85
+nvbit-path: $HOME/mgs-fresh-4090-20260825/tools/nvbit-1.8
+gpu-name: NVIDIA GeForce RTX 4090
+gpu-compute-capability: 8.9
+gpu-driver: 610.57.04
+gpu-sm-count: 128
+core-test-count: 56
+core-test-passed: 56
+core-test-skipped: 0
+core-test-failed: 0
+core-test-status: 0
+hardware-test-count: 1
+hardware-test-passed: 1
+hardware-test-skipped: 0
+hardware-test-failed: 0
+hardware-test-status: 0
+recorded-at: 2026-08-26T15:08:56Z
+configure-status: 0
+build-status: 0
+test-status: 0

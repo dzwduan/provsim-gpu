@@ -1,0 +1,15 @@
+# Full-GPU SM80 performance replay. This selection uses the shared L2/DRAM
+# owner; it is distinct from run_sm80_smoke.txt, whose fixed-latency memory is
+# reserved for front-end and translation tests.
+sm.icache.stream_buffer.entries = 8
+sm.icache.stream_buffer.entries.provenance = paper-quoted
+sm.rf.read_ports_per_bank = 1
+sm.rf.read_ports_per_bank.provenance = assumed
+sm.arbiter.kind = cggty
+sm.dependence.kind = control_bits
+sm.register_file.kind = banked
+sm.divergence.kind = traced
+sm.spinloop.kind = operand_driven
+memory.kind = two_level
+memory.a1.hash = line_aligned_allocation
+target.translation.kind = ideal

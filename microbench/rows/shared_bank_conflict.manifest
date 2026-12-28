@@ -1,0 +1,85 @@
+# The shared memory bank conflict, spec-05 section 6.
+#
+# The expected value of each point is max(4, 2 * lanes per bank), and both terms
+# are quoted rather than chosen. The conflict degree is spec-05 section 6's rule:
+# 32 banks of 4 bytes, lanes grouped by (offset / 4) % 32, the access serialised
+# by the largest group. Each phase of that serialisation is one request to the
+# structures the four sub-cores share, and spec-04 section 9 states that those
+# accept one request every two cycles. The floor of 4 is the same section's
+# address calculation rate of one per four cycles, which is what binds while the
+# conflict is small enough that the sub-core is slower than the banks.
+#
+#     point   stride   lanes per bank   requests   expected
+#     way01    1        1                1          4   the sub-core period binds
+#     way08    8        8                8         16   the shared side binds
+#     way16   16       16               16         32
+#     way32   32       32               32         64
+#
+# A per-phase cost of one cycle instead of two would give 4, 8, 16 and 32. That
+# reading is not what spec-04 section 9 says and both parts reject it: sm_80
+# reads 4.30, 16.33, 32.33 and 64.33 and sm_89 reads the same shape. The two
+# cycles per request are the same number that makes the sub-core row's 4, 4, 6, 8
+# table come out, so this row and that one are consistent about the shared side.
+#
+# The first point is the control: it uses the same kernel, the same addresses per
+# group and the same destination registers as the other three and differs only in
+# the stride, so a way01 that does not read about 4 says the row is measuring
+# something other than the conflict before any of the other three is believed.
+
+row.name = shared memory bank conflict
+row.entry = shared_bank_conflict
+row.mechanism = shared memory is 32 banks of 4 bytes and a warp's access serialises into as many phases as the largest group of lanes landing in one bank, so the cost of one load is the conflict degree once it exceeds the sub-core's own issue period
+row.spec = spec-05 section 6
+row.unit = cycles per shared-memory load issued by one warp
+row.expected.kind = declared
+row.expected.source = spec-05 section 6 for the conflict degree, spec-04 section 9 for the shared side's one request every two cycles and for the one-sub-core floor of four
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = shared_bank_conflict_way01, shared_bank_conflict_way08, shared_bank_conflict_way16, shared_bank_conflict_way32
+
+launch.point.shared_bank_conflict_way01.threads = 32
+launch.point.shared_bank_conflict_way01.label = stride 1 word, conflict free
+launch.point.shared_bank_conflict_way01.sm_80.instructions = 84
+launch.point.shared_bank_conflict_way01.sm_80.expected = 4
+launch.point.shared_bank_conflict_way01.sm_80.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way01.sm_80.expected.bound = none
+launch.point.shared_bank_conflict_way01.sm_89.instructions = 84
+launch.point.shared_bank_conflict_way01.sm_89.expected = 4
+launch.point.shared_bank_conflict_way01.sm_89.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way01.sm_89.expected.bound = none
+
+launch.point.shared_bank_conflict_way08.threads = 32
+launch.point.shared_bank_conflict_way08.label = stride 8 words, 8 lanes per bank
+launch.point.shared_bank_conflict_way08.sm_80.instructions = 84
+launch.point.shared_bank_conflict_way08.sm_80.expected = 16
+launch.point.shared_bank_conflict_way08.sm_80.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way08.sm_80.expected.bound = none
+launch.point.shared_bank_conflict_way08.sm_89.instructions = 84
+launch.point.shared_bank_conflict_way08.sm_89.expected = 16
+launch.point.shared_bank_conflict_way08.sm_89.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way08.sm_89.expected.bound = none
+
+launch.point.shared_bank_conflict_way16.threads = 32
+launch.point.shared_bank_conflict_way16.label = stride 16 words, 16 lanes per bank
+launch.point.shared_bank_conflict_way16.sm_80.instructions = 84
+launch.point.shared_bank_conflict_way16.sm_80.expected = 32
+launch.point.shared_bank_conflict_way16.sm_80.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way16.sm_80.expected.bound = none
+launch.point.shared_bank_conflict_way16.sm_89.instructions = 84
+launch.point.shared_bank_conflict_way16.sm_89.expected = 32
+launch.point.shared_bank_conflict_way16.sm_89.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way16.sm_89.expected.bound = none
+
+launch.point.shared_bank_conflict_way32.threads = 32
+launch.point.shared_bank_conflict_way32.label = stride 32 words, 32 lanes in one bank
+launch.point.shared_bank_conflict_way32.sm_80.instructions = 84
+launch.point.shared_bank_conflict_way32.sm_80.expected = 64
+launch.point.shared_bank_conflict_way32.sm_80.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way32.sm_80.expected.bound = none
+launch.point.shared_bank_conflict_way32.sm_89.instructions = 84
+launch.point.shared_bank_conflict_way32.sm_89.expected = 64
+launch.point.shared_bank_conflict_way32.sm_89.expected.provenance = paper-quoted
+launch.point.shared_bank_conflict_way32.sm_89.expected.bound = none

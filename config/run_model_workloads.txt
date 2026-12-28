@@ -1,0 +1,24 @@
+# Additional latency row reached by the fixed production model forwards.
+# Compose after config/memory_latency.txt and before replaying the workloads in
+# config/model_workloads.json.
+#
+# BERT's memory-efficient attention kernels execute 32-bit ATOMS.ADD rows in
+# shared memory. microbench/shared_atomic_latency_probe.cu measures a dependent
+# chain on RTX 4090 with one lane per shared bank. The retained SASS has 32
+# consecutive dependent ATOMS.ADD instructions per loop pass. All 15
+# repetitions measured 24.000244 cycles per atomic over 8192 atomics, so RAW is
+# the nearest whole cycle, 24. No workload error or MAPE participated in that
+# choice.
+#
+# The dependent chain supplies no source-read latency. WAR therefore retains
+# the existing shared address-calculation release of nine cycles from
+# config/sm_core.txt, which is derived from the MICRO 2025 paper's section 9
+# issue-timing table. Because the provenance tag is
+# per row rather than per field, the row is tagged assumed: RAW is directly
+# measured on Ada, while WAR is not. With RAW present, the memory hierarchy uses
+# RAW for completion; WAR is still stated because a latency row must be
+# complete.
+
+memory.latency.shared.atomic.32.regular.war = 9
+memory.latency.shared.atomic.32.regular.raw = 24
+memory.latency.shared.atomic.32.regular.provenance = assumed

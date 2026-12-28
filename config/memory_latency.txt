@@ -1,0 +1,314 @@
+# The spec-05 section 4 latency table, one row per line-triple.
+#
+# WAR is the elapsed time from issue until an instruction that writes a source
+# register of the access can issue. RAW is the elapsed time from issue until a
+# consumer, or an instruction overwriting the destination, can issue. spec-04's
+# two barriers release on different events, so both columns are here and they
+# are consumed by two different layers: the WAR column releases a read barrier
+# in the SM at issue plus the value, the RAW column decides the cycle the memory
+# hierarchy completes the access.
+#
+# Every number here is an Ampere measurement or a figure the paper quotes,
+# except one row spec-07's microbenchmark has re-measured on 4090d and retagged
+# ada-measured in place: the 32-bit regular shared load, whose RAW column the
+# target part reads at the value already here. The rest are the starting
+# configuration for Ada and are not a result. A row spec-07 re-measures is
+# retagged here rather than changed in code, and a row whose measurement it
+# cannot write without breaking one of the four structural facts below says so
+# in a comment above the row and leaves the number alone. Every tag
+# comes from spec-07 section 3's closed set and the loader refuses one that does
+# not. The tag is per row and not per file because spec-05 section 14's failure
+# mode is an inherited per-unit number that nothing in the structure flags as
+# wrong, and spec-06 has already demonstrated one such number wrong by a factor
+# of two.
+#
+# Key shape:
+#
+#   memory.latency.<space>.<kind>.<bits>.<address_register>.<field>
+#
+#     space              global, shared, constant
+#     kind               load, store, async_copy, atomic
+#     bits               32, 64, 128
+#     address_register   uniform, regular, immediate
+#     field              war, raw, provenance
+#
+# A store row has no raw field. The paper's table has no RAW/WAW entry for a
+# store because a store has no register destination, so there is nothing for a
+# consumer to wait on and the measurement does not exist.
+#
+# Rows this file deliberately does not ship: atomic, in any space. The section 4
+# table does not measure it, and borrowing the store row would be wrong in the
+# column that decides when a consumer issues, because an atomic returns a value
+# and a store does not. A run whose trace contains one and whose composition
+# declares no atomic row fails naming the key it wanted.
+#
+# Reduction is not in that position and no longer shares its treatment. RED
+# writes no register, so it has no consumer for a RAW column to be wrong about,
+# and a store row carries no RAW column in the first place.
+# src/model/memory_latency.cpp maps AccessKind::Reduction onto the store column
+# for that reason, so RED reads the store rows below and
+# this file gains no reduction key. That is the same kind of mapping the space
+# column already makes when local and generic accesses read the global rows.
+#
+# The claim that a run file may declare the missing atomic rows was false when
+# this file made it and is now true. src/model/memory_latency.cpp's loader used
+# to admit load, store and async_copy as the kind component of a key and refuse
+# everything else at load, so memory.latency.global.atomic.32.regular.war was
+# rejected as a malformed key rather than accepted as a supplied row; the only
+# way to replay a container holding an atomic was to write an unmeasured number
+# into this file under one of the tags above, which is what section 14 of
+# spec-05 exists to prevent. The component is admitted now. No row is added
+# here: a run that has a number supplies it and its own composition records who
+# did. config/run_whole_kernel_atomic.txt is one such run file and states what
+# its number is worth.
+#
+# Four structural facts are readable from these numbers and each is a rule in
+# the model rather than a number in it. They are stated here because a later
+# edit that breaks one of them will be an edit to this file.
+#
+#   1  Address register type changes the latency. A uniform register holds one
+#      value for the whole warp, so one address is computed; regular registers
+#      require 32. The gap is 9 against 11 for global loads.
+#   2  WAR grows with the written size for stores, because the value is read
+#      from the register file: 64-bit adds 2 and 128-bit adds 6 over 32-bit.
+#      RAW grows with the read size for loads, because the value is transferred
+#      back at a measured 512 bits per cycle.
+#   3  Shared memory releases WAR at 9 for both register types, unlike global.
+#      The paper reads this as address calculation happening in the SM-shared
+#      structures rather than in the sub-core, which is a structural placement
+#      the model adopts and not a constant it stores.
+#   4  LDGSTS releases WAR at 13 for every granularity, because the release is
+#      at address computation, and RAW at 39 for every granularity, because the
+#      release is when the read step finishes. It never passes through the
+#      register file.
+
+# ---------------------------------------------------------------------------
+# Global loads. Rule 1 in the 9/11 split, rule 2 in the RAW growth.
+# ---------------------------------------------------------------------------
+
+memory.latency.global.load.32.uniform.war = 9
+memory.latency.global.load.32.uniform.raw = 29
+memory.latency.global.load.32.uniform.provenance = ampere-measured
+
+memory.latency.global.load.64.uniform.war = 9
+memory.latency.global.load.64.uniform.raw = 31
+memory.latency.global.load.64.uniform.provenance = ampere-measured
+
+memory.latency.global.load.128.uniform.war = 9
+memory.latency.global.load.128.uniform.raw = 35
+memory.latency.global.load.128.uniform.provenance = ampere-measured
+
+memory.latency.global.load.32.regular.war = 11
+memory.latency.global.load.32.regular.raw = 32
+memory.latency.global.load.32.regular.provenance = ampere-measured
+
+# Measured on both parts and deliberately not changed. microbench/rows/
+# barrier_dependence chases 64-bit pointers inside one L1 line and reads 36.000
+# cycles per dependent load on 4090d and 35.000 on a800, against the 34 below.
+#
+# The reason the 36 is not written here is rule 2 above. The RAW column grows
+# with the transferred size because the value returns at 512 bits per cycle, so
+# the 64-bit row is the 32-bit row plus two, and tests/model/memory_latency_test
+# checks that step on the shipped file. Writing 36 beside an unmeasured 32 makes
+# the step four, and the instrument cannot measure the neighbours that would say
+# whether the whole column moved: a 32-bit chase has to reconstruct a 64-bit
+# address from the loaded word and that reconstruction's own latency lands
+# inside the interval, and a 128-bit load returns no single value that can be
+# the next address. Moving one row of three would either break the return-path
+# rule or invent the two rows nobody measured.
+#
+# What the two runs do establish is the part difference and the size of the
+# instrument's own offset. On the architecture the table was taken on, this
+# instrument reads one above the table here and one below it on the 32-bit
+# shared row, so its absolute reading carries about a cycle either way, while
+# 4090d reading one above a800 with the same kernel is a difference between the
+# parts. Both are in docs/validation/measurements-sm80.md and -sm89.md.
+memory.latency.global.load.64.regular.war = 11
+memory.latency.global.load.64.regular.raw = 34
+memory.latency.global.load.64.regular.provenance = ampere-measured
+
+memory.latency.global.load.128.regular.war = 11
+memory.latency.global.load.128.regular.raw = 38
+memory.latency.global.load.128.regular.provenance = ampere-measured
+
+# ---------------------------------------------------------------------------
+# Global stores.
+#
+# The 64-bit and 128-bit uniform rows are tagged paper-quoted: the number is the
+# paper's own and no measurement here stands behind it. spec-05 section 4 marks
+# two rows with an asterisk and its footnote says the paper marks four as
+# approximations it could not measure. The two it marks are these two; the other
+# two are the shared-memory rows of the same shape below, which carry the
+# identical 12 and 16 while every other shared store row differs from its global
+# counterpart. Reading the footnote's count as authoritative over the two marks
+# tags a measured row as paper-quoted at worst, and the opposite reading presents
+# an approximation as a measurement, which is the error section 14 exists to
+# prevent. This is a divergence from a spec that disagrees with itself and it is
+# recorded here because this file is where it takes effect.
+# ---------------------------------------------------------------------------
+
+memory.latency.global.store.32.uniform.war = 10
+memory.latency.global.store.32.uniform.provenance = ampere-measured
+
+memory.latency.global.store.64.uniform.war = 12
+memory.latency.global.store.64.uniform.provenance = paper-quoted
+
+memory.latency.global.store.128.uniform.war = 16
+memory.latency.global.store.128.uniform.provenance = paper-quoted
+
+memory.latency.global.store.32.regular.war = 14
+memory.latency.global.store.32.regular.provenance = ampere-measured
+
+memory.latency.global.store.64.regular.war = 16
+memory.latency.global.store.64.regular.provenance = ampere-measured
+
+memory.latency.global.store.128.regular.war = 20
+memory.latency.global.store.128.regular.provenance = ampere-measured
+
+# ---------------------------------------------------------------------------
+# Shared loads. Rule 3: WAR is 9 for both register types.
+# ---------------------------------------------------------------------------
+
+memory.latency.shared.load.32.uniform.war = 9
+memory.latency.shared.load.32.uniform.raw = 23
+memory.latency.shared.load.32.uniform.provenance = ampere-measured
+
+memory.latency.shared.load.64.uniform.war = 9
+memory.latency.shared.load.64.uniform.raw = 23
+memory.latency.shared.load.64.uniform.provenance = ampere-measured
+
+memory.latency.shared.load.128.uniform.war = 9
+memory.latency.shared.load.128.uniform.raw = 25
+memory.latency.shared.load.128.uniform.provenance = ampere-measured
+
+# LDS.128 [RZ]/[immediate] has no address source register, so WAR is zero by
+# definition. A paired sm_89 probe emitted LDS.128 [RZ] and LDS.128 [UR] with
+# otherwise identical load/consumer streams; their measured intervals were
+# indistinguishable in both serial and overlapped forms. The data-return latency
+# therefore uses the existing uniform 128-bit measurement, and retains that
+# measurement's provenance rather than being retagged as a new absolute result.
+memory.latency.shared.load.128.immediate.war = 0
+memory.latency.shared.load.128.immediate.raw = 25
+memory.latency.shared.load.128.immediate.provenance = ampere-measured
+
+# Re-measured on the correlation target, same instrument as the global row
+# above: 24.000 cycles per dependent 32-bit shared load on 4090d, which is what
+# this table already held, and 23.000 on a800. The number stands and the tag
+# becomes ada-measured. The a800 reading is one below it and is a difference
+# between the parts; it belongs to the record and not to this file, which
+# describes sm_89. As in the global row, the WAR column was not re-measured.
+memory.latency.shared.load.32.regular.war = 9
+memory.latency.shared.load.32.regular.raw = 24
+memory.latency.shared.load.32.regular.provenance = ada-measured
+
+memory.latency.shared.load.64.regular.war = 9
+memory.latency.shared.load.64.regular.raw = 24
+memory.latency.shared.load.64.regular.provenance = ampere-measured
+
+memory.latency.shared.load.128.regular.war = 9
+memory.latency.shared.load.128.regular.raw = 26
+memory.latency.shared.load.128.regular.provenance = ampere-measured
+
+# ---------------------------------------------------------------------------
+# Shared stores. The two uniform rows at 64 and 128 bits are the other half of
+# the four the section 4 footnote counts; see the global store block above.
+# ---------------------------------------------------------------------------
+
+memory.latency.shared.store.32.uniform.war = 10
+memory.latency.shared.store.32.uniform.provenance = ampere-measured
+
+memory.latency.shared.store.64.uniform.war = 12
+memory.latency.shared.store.64.uniform.provenance = paper-quoted
+
+memory.latency.shared.store.128.uniform.war = 16
+memory.latency.shared.store.128.uniform.provenance = paper-quoted
+
+memory.latency.shared.store.32.regular.war = 12
+memory.latency.shared.store.32.regular.provenance = ampere-measured
+
+memory.latency.shared.store.64.regular.war = 14
+memory.latency.shared.store.64.regular.provenance = ampere-measured
+
+memory.latency.shared.store.128.regular.war = 18
+memory.latency.shared.store.128.regular.provenance = ampere-measured
+
+# ---------------------------------------------------------------------------
+# Constant loads, the LDC path of spec-05 section 7's L0 VL cache. The
+# fixed-latency path that reads c[][] operands is not here: it is a tag look-up
+# in the Issue stage and its cost is a miss penalty, not a row.
+# ---------------------------------------------------------------------------
+
+memory.latency.constant.load.32.immediate.war = 10
+memory.latency.constant.load.32.immediate.raw = 26
+memory.latency.constant.load.32.immediate.provenance = ampere-measured
+
+memory.latency.constant.load.32.regular.war = 29
+memory.latency.constant.load.32.regular.raw = 29
+memory.latency.constant.load.32.regular.provenance = ampere-measured
+
+memory.latency.constant.load.64.regular.war = 29
+memory.latency.constant.load.64.regular.raw = 29
+memory.latency.constant.load.64.regular.provenance = ampere-measured
+
+# Functional sm_120 bring-up. CUDA 13.3 emits an immediate LDC.64 in the
+# kernel-parameter prologue. This assumed row prevents borrowing a measured Ada
+# shape; it is not eligible for Blackwell accuracy claims.
+memory.latency.sm120.constant.load.64.immediate.war = 29
+memory.latency.sm120.constant.load.64.immediate.raw = 29
+memory.latency.sm120.constant.load.64.immediate.provenance = assumed
+
+# ---------------------------------------------------------------------------
+# LDGSTS. Rule 4: one pair of numbers for all three granularities, because
+# neither release is a register file event.
+#
+# The raw was the paper's 39 until microbench/rows/async_group measured it on
+# both hosts. That row varies one thing, the operand of DEPBAR.LE SB0, N, which
+# is how many closed groups a warp may leave outstanding, and reads the cost of
+# one copy at four depths. Four points on each host fit
+#
+#     cycles per copy = overhead + latency / (N + 1)
+#
+# to three decimals:
+#
+#              N=0      N=1      N=3      N=7     overhead   latency
+#     4090d    54.877   28.377   15.127   11.252    1.877      53.0
+#     a800     47.752   24.752   13.252   11.251    1.752      46.0
+#
+# The N=7 point of each is the floor: three instructions a copy that one warp
+# cannot issue faster, which is why the fit stops there and not because anything
+# about the copy changed. microbench/rows/ldgsts reaches the same latency from
+# the other side -- one copy committed and waited on costs 56.754 on 4090d and
+# 49.505 on a800, which is the fitted latency plus the sequence's own issue --
+# and the two structures were built to disagree if either were measuring its own
+# overhead rather than the copy.
+#
+# [assumed] 53 is measured only at the 32-bit granularity. The 13-cycle war stays
+# paper-quoted: it is the cycle the address registers may be rewritten, no row of
+# this set measures it. The wider raw values remain the current MVP assumption;
+# a 128-bit copy moves four times the bytes and nothing here has measured what
+# that adds.
+# ---------------------------------------------------------------------------
+
+memory.latency.global.async_copy.32.regular.war = 13
+memory.latency.global.async_copy.32.regular.raw = 53
+memory.latency.global.async_copy.32.regular.provenance = ada-measured
+
+memory.latency.global.async_copy.64.regular.war = 13
+memory.latency.global.async_copy.64.regular.raw = 53
+memory.latency.global.async_copy.64.regular.provenance = assumed
+
+memory.latency.global.async_copy.128.regular.war = 13
+memory.latency.global.async_copy.128.regular.raw = 53
+memory.latency.global.async_copy.128.regular.provenance = assumed
+
+memory.latency.global.async_copy.32.uniform.war = 13
+memory.latency.global.async_copy.32.uniform.raw = 53
+memory.latency.global.async_copy.32.uniform.provenance = assumed
+
+memory.latency.global.async_copy.64.uniform.war = 13
+memory.latency.global.async_copy.64.uniform.raw = 53
+memory.latency.global.async_copy.64.uniform.provenance = assumed
+
+memory.latency.global.async_copy.128.uniform.war = 13
+memory.latency.global.async_copy.128.uniform.raw = 53
+memory.latency.global.async_copy.128.uniform.provenance = assumed

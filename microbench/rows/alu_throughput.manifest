@@ -1,0 +1,65 @@
+# Fixed-latency ALU throughput, spec-04 section 8.
+#
+# The expected value of each arithmetic point is section 8's width rule -- one
+# cycle if the unit is a full warp wide, two if it is half a warp wide -- applied
+# to the lane count each part publishes:
+#
+#     point    A100 (sm_80)                     AD102 (sm_89)
+#     ffma     64 FP32/SM  = 16/sub-core -> 2   128 FP32/SM = 32/sub-core -> 1
+#     iadd3    64 INT32/SM = 16/sub-core -> 2   64 INT32/SM = 16/sub-core -> 2
+#
+# Both the rule and the lane counts are published and neither was measured here,
+# so the tag is paper-quoted and the bound is none. The FP32 point is the one
+# place in this row where the two parts must differ, and it differs by the
+# published width rather than by anything this project chose.
+#
+# The transcendental point is the one this row owes a number to. Its unit is four
+# lanes per sub-core, narrower than the width rule covers; config/sm_core.txt
+# states 8 as configuration and tags it assumed, and so does this manifest.
+
+row.name = fixed-latency ALU throughput
+row.entry = alu_throughput
+row.mechanism = a pipe accepts one instruction every interval cycles, so a warp issuing instructions of one class with no dependence between them is spaced by the pipe and by nothing else
+row.spec = spec-04 section 8
+row.unit = cycles per instruction issued by one warp with no dependence on the instruction before it
+row.expected.kind = declared
+row.expected.source = spec-04 section 8's width rule applied to each part's published lane count; the transcendental point is config/sm_core.txt's assumed interval
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = alu_throughput_ffma, alu_throughput_iadd3, alu_throughput_mufu
+
+launch.point.alu_throughput_ffma.threads = 32
+launch.point.alu_throughput_ffma.label = FFMA independent stream
+launch.point.alu_throughput_ffma.sm_80.instructions = 140
+launch.point.alu_throughput_ffma.sm_80.expected = 2
+launch.point.alu_throughput_ffma.sm_80.expected.provenance = paper-quoted
+launch.point.alu_throughput_ffma.sm_80.expected.bound = none
+launch.point.alu_throughput_ffma.sm_89.instructions = 141
+launch.point.alu_throughput_ffma.sm_89.expected = 1
+launch.point.alu_throughput_ffma.sm_89.expected.provenance = paper-quoted
+launch.point.alu_throughput_ffma.sm_89.expected.bound = none
+
+launch.point.alu_throughput_iadd3.threads = 32
+launch.point.alu_throughput_iadd3.label = IADD3 independent stream
+launch.point.alu_throughput_iadd3.sm_80.instructions = 76
+launch.point.alu_throughput_iadd3.sm_80.expected = 2
+launch.point.alu_throughput_iadd3.sm_80.expected.provenance = paper-quoted
+launch.point.alu_throughput_iadd3.sm_80.expected.bound = none
+launch.point.alu_throughput_iadd3.sm_89.instructions = 76
+launch.point.alu_throughput_iadd3.sm_89.expected = 2
+launch.point.alu_throughput_iadd3.sm_89.expected.provenance = paper-quoted
+launch.point.alu_throughput_iadd3.sm_89.expected.bound = none
+
+launch.point.alu_throughput_mufu.threads = 32
+launch.point.alu_throughput_mufu.label = MUFU.RSQ independent stream
+launch.point.alu_throughput_mufu.sm_80.instructions = 142
+launch.point.alu_throughput_mufu.sm_80.expected = 8
+launch.point.alu_throughput_mufu.sm_80.expected.provenance = assumed
+launch.point.alu_throughput_mufu.sm_80.expected.bound = none
+launch.point.alu_throughput_mufu.sm_89.instructions = 141
+launch.point.alu_throughput_mufu.sm_89.expected = 8
+launch.point.alu_throughput_mufu.sm_89.expected.provenance = assumed
+launch.point.alu_throughput_mufu.sm_89.expected.bound = none

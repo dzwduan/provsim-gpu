@@ -1,0 +1,98 @@
+# The two constant L0 caches, spec-05 section 7.
+#
+# The row holds everything fixed except what warmed the lines the region reads.
+# Both points read the same 32 lines through the same 32 instructions; one warms
+# them through LDC first and the other warms them the way the region reads them.
+#
+#     point       lines   warmed by                expected   what it means
+#     ldc_warm     32     32 runtime-indexed LDC    4 + 79     the immediate
+#                                                              cache did not see
+#                                                              the LDC fills
+#     imm_warm     32     the same immediate reads  4          a warm immediate
+#                                                              cache
+#     near          2     the same immediate reads  4          a working set no
+#                                                              capacity can lose
+#
+# The near point is what separates the two things a large working set confounds.
+# It makes the same 32 references over two lines rather than 32, so whatever the
+# real capacity of the immediate cache is, it holds them; a near point above the
+# ALU latency is the cost of a constant reference that hits, and an imm_warm
+# above near is the part losing lines the warm-up put there.
+#
+# The 79 is memory.constant.l0_miss_penalty_cycles, which is the paper's
+# measurement of this experiment, and the 4 is the ALU latency the alu_latency
+# row measures on both parts. A part with one shared L0 reads 4 at both points
+# and the row fails to reproduce the number the model rests on; that is the
+# outcome this row exists to be able to report.
+#
+# The two points are one mechanism and not two, because neither number means
+# anything alone: imm_warm is what says the region's 32 instructions cost the ALU
+# latency when nothing misses, and ldc_warm is the same region with the cache
+# state changed underneath it.
+#
+# What the three points read, and what the row concludes. On 4090d 68.281,
+# 15.938 and 4.000; on a800 64.250, 15.156 and 4.000. The near point is exactly
+# the ALU latency at both hosts, so a constant reference that hits costs the
+# instruction and nothing else, and the difference between it and ldc_warm is
+# the miss: 64 cycles on the target part and 60 on the Ampere host, against the
+# 79 the paper measured on its own. config/memory_structure.txt now carries the
+# 64. The imm_warm point sits between the two because a working set of exactly
+# the declared capacity does not survive what runs between the warm-up and the
+# region -- the harness reads its own parameters and takes a barrier there --
+# and the constant_set row's cyclic sweep, which re-warms itself every pass,
+# holds the same 2 KB resident. Neither reading is the capacity; together they
+# say the capacity is close enough to 2 KB that six lines of interference cross
+# it.
+#
+# The region does not loop. Its first pass is the only pass that can observe a
+# cold immediate cache, so operations is 32 and passes is 1, and the two clock
+# reads are amortised over 32 operations rather than thousands. That overhead is
+# about one cycle per operation, it is the same at both points, and the
+# difference between the points carries none of it.
+
+row.name = the two constant L0 caches
+row.entry = constant_l0
+row.mechanism = the cache that serves a constant operand carried inside a fixed-latency instruction is not the cache an LDC fills, so a line warmed through LDC and then referenced as an immediate operand misses
+row.spec = spec-05 section 7
+row.unit = cycles per immediate constant reference by one warp
+row.expected.kind = declared
+row.expected.source = memory.constant.l0_miss_penalty_cycles for the miss and the measured ALU latency of 4 for the instruction that carries the reference
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = constant_l0_ldc_warm, constant_l0_imm_warm, constant_l0_near
+
+launch.point.constant_l0_ldc_warm.threads = 32
+launch.point.constant_l0_ldc_warm.label = 32 lines warmed through LDC, read as immediate operands
+launch.point.constant_l0_ldc_warm.sm_80.instructions = 32
+launch.point.constant_l0_ldc_warm.sm_80.expected = 83
+launch.point.constant_l0_ldc_warm.sm_80.expected.provenance = paper-quoted
+launch.point.constant_l0_ldc_warm.sm_80.expected.bound = none
+launch.point.constant_l0_ldc_warm.sm_89.instructions = 32
+launch.point.constant_l0_ldc_warm.sm_89.expected = 83
+launch.point.constant_l0_ldc_warm.sm_89.expected.provenance = paper-quoted
+launch.point.constant_l0_ldc_warm.sm_89.expected.bound = none
+
+launch.point.constant_l0_imm_warm.threads = 32
+launch.point.constant_l0_imm_warm.label = the same 32 lines warmed as immediate operands
+launch.point.constant_l0_imm_warm.sm_80.instructions = 32
+launch.point.constant_l0_imm_warm.sm_80.expected = 4
+launch.point.constant_l0_imm_warm.sm_80.expected.provenance = ampere-measured
+launch.point.constant_l0_imm_warm.sm_80.expected.bound = none
+launch.point.constant_l0_imm_warm.sm_89.instructions = 32
+launch.point.constant_l0_imm_warm.sm_89.expected = 4
+launch.point.constant_l0_imm_warm.sm_89.expected.provenance = ada-measured
+launch.point.constant_l0_imm_warm.sm_89.expected.bound = none
+
+launch.point.constant_l0_near.threads = 32
+launch.point.constant_l0_near.label = 32 references over two lines, warmed as immediate operands
+launch.point.constant_l0_near.sm_80.instructions = 32
+launch.point.constant_l0_near.sm_80.expected = 4
+launch.point.constant_l0_near.sm_80.expected.provenance = ampere-measured
+launch.point.constant_l0_near.sm_80.expected.bound = none
+launch.point.constant_l0_near.sm_89.instructions = 32
+launch.point.constant_l0_near.sm_89.expected = 4
+launch.point.constant_l0_near.sm_89.expected.provenance = ada-measured
+launch.point.constant_l0_near.sm_89.expected.bound = none

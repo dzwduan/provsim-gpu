@@ -1,0 +1,68 @@
+# The Stage 4 run: one SM, one CTA, one trace, on compute capability 8.9.
+#
+# A run file states what a layer file deliberately does not default. The key
+# space is partitioned by prefix -- config/sm_* owns sm. and sm_environment.,
+# config/memory_* owns memory., config/tensor_* owns tensor. -- and
+# support::load_config makes a key defined in two files an error naming both
+# rather than an override. So every selection below has exactly one source, and
+# a run that forgot one fails at load instead of inheriting a constant nobody
+# stated.
+#
+# Compose it after the layer files:
+#
+#     config/memory_structure.txt
+#     config/memory_latency.txt
+#     config/sm_core.txt
+#     config/sm_replay.txt
+#     config/tensor_pipe.txt
+#     config/run_sm89_stage4.txt
+#
+# Two kinds of key are here and they are here for different reasons. The
+# selections name an implementation, and a default for one would make the
+# alternative unreachable without editing a layer file. The two swept
+# parameters have a value the hardware has and a range spec-04 section 11
+# sweeps; they are stated because a swept parameter that a run can forget to
+# state is a result that cannot be attributed to a configuration.
+
+# spec-04 section 3. The paper's sensitivity study sweeps 1..32. The current MVP
+# run uses eight as an explicit sweep point; it is not an Ada hardware claim and
+# must not be changed from workload error alone.
+sm.icache.stream_buffer.entries = 8
+sm.icache.stream_buffer.entries.provenance = paper-quoted
+
+# spec-04 section 7. The part has one read port per bank, 1024 bits wide. Two
+# is the hypothetical the paper measures at 45% on a compute-bound kernel, and
+# it is a study rather than the part, so a run that wants it states it and this
+# one does not.
+sm.rf.read_ports_per_bank = 1
+sm.rf.read_ports_per_bank.provenance = assumed
+
+# The five mechanisms of spec-04. Each alternative exists because a row of
+# section 11 reads the difference between them: lrr against cggty is the
+# arbiter's shape, oracle against control_bits is whether the dependence comes
+# from the trace's control bits or from perfect knowledge, zero_cost against
+# banked is what the register file's banking costs, converged against traced is
+# what divergence costs, and replay_traced_count against operand_driven is
+# section 10.1's substitution.
+sm.arbiter.kind = cggty
+sm.dependence.kind = control_bits
+sm.register_file.kind = banked
+sm.divergence.kind = traced
+
+# operand_driven and not replay_traced_count. Section 10.1: the iteration count
+# becomes a function of the simulated memory hierarchy only when the polled
+# value is produced inside the simulation. A region whose container carries no
+# operand records falls back to the traced count and says so in its statistics,
+# so this selection costs nothing on a trace that cannot support it.
+sm.spinloop.kind = operand_driven
+
+# spec-05 section 8's two selections. This region/single-SM run deliberately
+# keeps the fixed-latency hierarchy and one client. Full application replay uses
+# config/run_sm89_full_gpu.txt, which selects the shared two-level hierarchy.
+memory.kind = fixed_latency
+sm_environment.kind = single_client
+
+# spec-05 assumption A1. line_aligned_allocation is the implemented hash: an
+# address is a line within its allocation. packed_logical is refused rather
+# than approximated.
+memory.a1.hash = line_aligned_allocation

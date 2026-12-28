@@ -1,0 +1,115 @@
+# A800 SM80 shared-memory/L2/DRAM structure for host performance replay.
+# Values marked assumed are structural bring-up choices and were not selected
+# from workload error. The A800 device envelope and constant-cache penalties
+# come from the fresh SM80 measurements recorded in docs/validation/.
+
+memory.line_bytes = 128
+memory.line_bytes.provenance = target-measured
+memory.sector_bytes = 32
+memory.sector_bytes.provenance = target-measured
+memory.prt.entries = 64
+memory.prt.entries.provenance = assumed
+memory.l1.port_bytes_per_cycle = 64
+memory.l1.port_bytes_per_cycle.provenance = assumed
+memory.l1.hit_latency_cycles = 29
+memory.l1.hit_latency_cycles.provenance = assumed
+memory.shared.bank_count = 32
+memory.shared.bank_count.provenance = target-measured
+memory.shared.bank_bytes = 4
+memory.shared.bank_bytes.provenance = target-measured
+memory.shared.block_optin_max_bytes = 166912
+memory.shared.block_optin_max_bytes.provenance = target-measured
+memory.release_map.max_entries = 65536
+memory.constant.line_bytes = 32
+memory.constant.line_bytes.provenance = assumed
+memory.constant.l0_lines = 128
+memory.constant.l0_lines.provenance = assumed
+memory.constant.l1_lines = 256
+memory.constant.l1_lines.provenance = assumed
+memory.constant.l0_miss_penalty_cycles = 60
+memory.constant.l0_miss_penalty_cycles.provenance = target-measured
+memory.constant.l1_miss_penalty_cycles = 60
+memory.constant.l1_miss_penalty_cycles.provenance = target-measured
+
+# Four-set unified L1 and a monotone carveout envelope. The exact A800 set hash
+# and replacement policy remain unmeasured; this is a deterministic structural
+# owner for performance runs, not a fitted cache model.
+memory.l1.sets = 4
+memory.l1.sets.provenance = assumed
+memory.l1.associativity = 256
+memory.l1.associativity.provenance = assumed
+memory.l1.tag_banks = 4
+memory.l1.tag_banks.provenance = assumed
+memory.l1.data_banks = 4
+memory.l1.data_banks.provenance = assumed
+memory.l1.mshr_entries = 64
+memory.l1.mshr_entries.provenance = assumed
+memory.l1.fill_queue_entries = 32
+memory.l1.fill_queue_entries.provenance = assumed
+memory.l1.writeback_queue_entries = 32
+memory.l1.writeback_queue_entries.provenance = assumed
+memory.l1.store_policy = write_through_write_allocate
+memory.l1.store_policy.provenance = assumed
+memory.l1.tag_latency_cycles = 1
+memory.l1.tag_latency_cycles.provenance = assumed
+memory.l1.data_latency_cycles = 1
+memory.l1.data_latency_cycles.provenance = assumed
+
+memory.l1.capacity_by_shared_carveout.0.bytes = 131072
+memory.l1.capacity_by_shared_carveout.0.bytes.provenance = assumed
+memory.l1.capacity_by_shared_carveout.1.bytes = 122880
+memory.l1.capacity_by_shared_carveout.1.bytes.provenance = assumed
+memory.l1.capacity_by_shared_carveout.2.bytes = 98304
+memory.l1.capacity_by_shared_carveout.2.bytes.provenance = assumed
+memory.l1.capacity_by_shared_carveout.3.bytes = 65536
+memory.l1.capacity_by_shared_carveout.3.bytes.provenance = assumed
+memory.l1.capacity_by_shared_carveout.4.bytes = 49152
+memory.l1.capacity_by_shared_carveout.4.bytes.provenance = assumed
+memory.l1.capacity_by_shared_carveout.5.bytes = 32768
+memory.l1.capacity_by_shared_carveout.5.bytes.provenance = assumed
+memory.l1.capacity_by_shared_carveout.6.bytes = 16384
+memory.l1.capacity_by_shared_carveout.6.bytes.provenance = assumed
+
+# A 40-slice, 40 MiB L2 and eight HBM service partitions are the structural
+# A800 bring-up envelope. No cycle or capacity here is inferred from MAPE.
+memory.l2.capacity_bytes = 41943040
+memory.l2.capacity_bytes.provenance = assumed
+memory.l2.sets_per_partition = 512
+memory.l2.sets_per_partition.provenance = assumed
+memory.l2.associativity = 16
+memory.l2.associativity.provenance = assumed
+memory.l2.partitions = 40
+memory.l2.partitions.provenance = assumed
+memory.l2.clock_ticks_per_1000_sm_cycles = 852
+memory.l2.clock_ticks_per_1000_sm_cycles.provenance = assumed
+memory.l2.tag_banks_per_partition = 2
+memory.l2.tag_banks_per_partition.provenance = assumed
+memory.l2.data_banks_per_partition = 2
+memory.l2.data_banks_per_partition.provenance = assumed
+memory.l2.requests_per_lts_cycle_per_partition = 1
+memory.l2.requests_per_lts_cycle_per_partition.provenance = assumed
+memory.l2.request_bytes_per_lts_cycle_per_partition = 64
+memory.l2.request_bytes_per_lts_cycle_per_partition.provenance = assumed
+memory.l2.tag_latency_cycles = 2
+memory.l2.tag_latency_cycles.provenance = assumed
+memory.l2.data_latency_cycles = 2
+memory.l2.data_latency_cycles.provenance = assumed
+memory.l2.hit_latency_cycles = 296
+memory.l2.hit_latency_cycles.provenance = assumed
+memory.l2.mshr_entries_per_partition = 64
+memory.l2.mshr_entries_per_partition.provenance = assumed
+memory.l2.fill_queue_entries_per_partition = 32
+memory.l2.fill_queue_entries_per_partition.provenance = assumed
+memory.l2.writeback_queue_entries_per_partition = 32
+memory.l2.writeback_queue_entries_per_partition.provenance = assumed
+memory.l2.store_policy = write_back_write_allocate_subsector
+memory.l2.store_policy.provenance = assumed
+memory.l2.hash = allocation_xor_line
+memory.l2.hash.provenance = assumed
+
+memory.dram.partitions = 8
+memory.dram.partitions.provenance = assumed
+memory.dram.partition_bytes_per_cycle = 64
+memory.dram.partition_bytes_per_cycle.provenance = assumed
+memory.dram.latency_cycles = 623
+memory.dram.latency_cycles.provenance = assumed

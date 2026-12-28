@@ -1,0 +1,73 @@
+# RTX 5090 resource envelope for sm_120 trace/replay bring-up.
+# Runtime values were queried on ssh 5090, device 0, with CUDA 13.3.
+# This file does not claim a validated Blackwell timing model.
+target.sku = rtx5090
+target.sku.provenance = target-measured
+target.device_sku = rtx5090
+target.device_sku.provenance = target-measured
+target.trace_arch = sm_120
+target.trace_arch.provenance = target-measured
+target.timing_model = blackwell_sm120_bringup_v1
+target.timing_model.provenance = assumed
+target.fidelity_tier = bringup
+target.fidelity_tier.provenance = assumed
+target.compute_capability = 120
+target.compute_capability.provenance = target-measured
+target.sm_count = 170
+target.sm_count.provenance = target-measured
+
+# 170 SMs are represented as 85 two-SM TPCs for the current placement model.
+# A direct CWD mapping experiment has not yet established the traversal.
+target.sms_per_tpc = 2
+target.sms_per_tpc.provenance = assumed
+
+# No Blackwell CWD matrix exists. Keep the bring-up model on the prior cyclic
+# TPC traversal rather than importing the Ada feedback policy.
+target.cta_placement.kind = tpc_cyclic
+
+target.warp_size = 32
+target.warp_size.provenance = target-measured
+target.max_threads_per_block = 1024
+target.max_threads_per_block.provenance = target-measured
+target.max_threads_per_sm = 1536
+target.max_threads_per_sm.provenance = target-measured
+target.max_warps_per_sm = 48
+target.max_warps_per_sm.provenance = target-measured
+target.max_ctas_per_sm = 24
+target.max_ctas_per_sm.provenance = target-measured
+target.registers_per_sm = 65536
+target.registers_per_sm.provenance = target-measured
+target.shared_memory_per_sm_bytes = 102400
+target.shared_memory_per_sm_bytes.provenance = target-measured
+target.shared_memory_per_block_optin_bytes = 101376
+target.shared_memory_per_block_optin_bytes.provenance = target-measured
+target.reserved_shared_memory_per_block_bytes = 1024
+target.reserved_shared_memory_per_block_bytes.provenance = target-measured
+
+# CUDA 13.3 cuda_occupancy.h, compute major 12.
+target.register_subpartitions = 4
+target.register_subpartitions.provenance = paper-quoted
+target.register_allocation_granularity = 256
+target.register_allocation_granularity.provenance = paper-quoted
+target.shared_allocation_granularity = 128
+target.shared_allocation_granularity.provenance = paper-quoted
+
+# The header exposes all five compute-major-12 modes.
+target.shared_carveout.0.bytes = 8192
+target.shared_carveout.0.bytes.provenance = paper-quoted
+target.shared_carveout.1.bytes = 16384
+target.shared_carveout.1.bytes.provenance = paper-quoted
+target.shared_carveout.2.bytes = 32768
+target.shared_carveout.2.bytes.provenance = paper-quoted
+target.shared_carveout.3.bytes = 65536
+target.shared_carveout.3.bytes.provenance = paper-quoted
+target.shared_carveout.4.bytes = 102400
+target.shared_carveout.4.bytes.provenance = paper-quoted
+
+# No Blackwell launch-activation measurement exists yet. One cycle keeps the
+# smoke model executable without importing the Ada 2660-cycle measurement.
+target.kernel_activation_cycles = 1
+target.kernel_activation_cycles.provenance = assumed
+
+# No target-specific translation microarchitecture campaign exists for sm_120.
+target.translation.kind = ideal

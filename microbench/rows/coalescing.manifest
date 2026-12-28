@@ -1,0 +1,85 @@
+# Coalescing, spec-05 section 3.
+#
+# The expected value of each point is max(4, 2 * requests), and requests is what
+# spec-05 section 3's coalescer produces for the point's stride under assumption
+# A1 with memory.line_bytes = 128:
+#
+#     point     stride   bytes spanned   requests   expected
+#     line01     1        128             1          4   the sub-core binds
+#     line08     8       1024             8         16   the L1 port binds
+#     line32    32       4096            32         64
+#
+# Two cycles per request is the L1 port of spec-05 section 6 at 64 bytes per
+# cycle carrying a 128-byte line, and it is the same acceptance interval spec-04
+# section 9 states for the structures the four sub-cores share. The floor of 4 is
+# that section's address calculation rate of one per four cycles. Both terms are
+# the ones the shared bank conflict row uses, which is deliberate: that row
+# reaches the same four numbers through the bank grouping and this one through
+# the line splitting, so a part where they disagree has a coalescer and a bank
+# arbiter that do not share the port the model says they share.
+#
+# The line01 point is the control. It is the same kernel with the same 32 loads
+# and the same immediate offsets, differing only in the per-lane stride, so a
+# line01 that does not read about 4 says the row is measuring something other
+# than the request count before either of the other two is believed.
+#
+# What the row tests that no other row does is assumption A1 itself. If the
+# request granularity were the 32-byte sector rather than the 128-byte line,
+# line01 would be four requests and would read 8 rather than 4.
+#
+# Every point reads about one cycle per load above its expected value. That is
+# one term of about 36 cycles per pass, the same 36 whether the pass issues 32
+# requests or 1024, and the source comments record the experiment that located it
+# in the loop rather than in the loads. It is left in rather than subtracted,
+# because a row that reports its instrument's own cost as part of the number is
+# honest and a row that removes a constant it fitted is not. The differences
+# between the points are what carry no such term and they are what the model is
+# read against: a800 measured 11.92 and 47.99 and 4090d 12.08 and 48.17, against
+# 12 and 48.
+
+row.name = coalescing
+row.entry = coalescing
+row.mechanism = one warp-level global access is split into one request per line it touches, so the cost of a load is the number of distinct lines its 32 lanes address once that number exceeds the sub-core's own issue period
+row.spec = spec-05 section 3
+row.unit = cycles per global load issued by one warp
+row.expected.kind = declared
+row.expected.source = spec-05 section 3 for the request count under assumption A1, spec-05 section 6 for the L1 port at 64 bytes per cycle, spec-04 section 9 for the one-sub-core floor of four
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = coalescing_line01, coalescing_line08, coalescing_line32
+
+launch.point.coalescing_line01.threads = 32
+launch.point.coalescing_line01.label = stride 1 word, one line per access
+launch.point.coalescing_line01.sm_80.instructions = 74
+launch.point.coalescing_line01.sm_80.expected = 4
+launch.point.coalescing_line01.sm_80.expected.provenance = paper-quoted
+launch.point.coalescing_line01.sm_80.expected.bound = none
+launch.point.coalescing_line01.sm_89.instructions = 78
+launch.point.coalescing_line01.sm_89.expected = 4
+launch.point.coalescing_line01.sm_89.expected.provenance = paper-quoted
+launch.point.coalescing_line01.sm_89.expected.bound = none
+
+launch.point.coalescing_line08.threads = 32
+launch.point.coalescing_line08.label = stride 8 words, eight lines per access
+launch.point.coalescing_line08.sm_80.instructions = 74
+launch.point.coalescing_line08.sm_80.expected = 16
+launch.point.coalescing_line08.sm_80.expected.provenance = paper-quoted
+launch.point.coalescing_line08.sm_80.expected.bound = none
+launch.point.coalescing_line08.sm_89.instructions = 78
+launch.point.coalescing_line08.sm_89.expected = 16
+launch.point.coalescing_line08.sm_89.expected.provenance = paper-quoted
+launch.point.coalescing_line08.sm_89.expected.bound = none
+
+launch.point.coalescing_line32.threads = 32
+launch.point.coalescing_line32.label = stride 32 words, one line per lane
+launch.point.coalescing_line32.sm_80.instructions = 74
+launch.point.coalescing_line32.sm_80.expected = 64
+launch.point.coalescing_line32.sm_80.expected.provenance = paper-quoted
+launch.point.coalescing_line32.sm_80.expected.bound = none
+launch.point.coalescing_line32.sm_89.instructions = 78
+launch.point.coalescing_line32.sm_89.expected = 64
+launch.point.coalescing_line32.sm_89.expected.provenance = paper-quoted
+launch.point.coalescing_line32.sm_89.expected.bound = none

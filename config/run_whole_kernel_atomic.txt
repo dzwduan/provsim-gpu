@@ -1,0 +1,44 @@
+# The one latency row a whole-kernel replay of this corpus needs and
+# config/memory_latency.txt deliberately does not ship.
+#
+# Compose it after config/memory_latency.txt, and only when the replay is over
+# a whole kernel:
+#
+#     config/memory_structure.txt
+#     config/memory_latency.txt
+#     ... the rest of the layer files ...
+#     config/run_sm89_stage4.txt
+#     config/run_whole_kernel_atomic.txt
+#
+# Why it exists. Every container this corpus produces holds exactly one dynamic
+# ATOMG record: the harness writes its measurement record with an atomicAdd
+# whose return value it keeps, and gemm computes a checksum the same way. That
+# record lies outside every declared microbenchmark region, which is why a
+# region-sliced replay never reached it and no accuracy figure in this project
+# has ever depended on it. A whole-kernel replay does reach it, and
+# config/memory_latency.txt has no row for the atomic column and refuses to
+# invent one.
+#
+# What the number is worth. Nothing measured it. An ATOMG returns a value into a
+# destination register and its consumer waits on a scoreboard, which is the
+# shape of a load, not of a store. That fixes which column the row belongs in
+# and gives no cycle count, so the numbers below are a copy of the global
+# 32-bit regular load row in config/memory_latency.txt (war 11, raw 32) and the
+# tag is assumed rather than the ampere-measured tag that row carries.
+#
+# The direction of the error is known and stated rather than hidden: a global
+# atomic executes at L2 and the row copied here is an L1-hit measurement, so 32
+# is a floor and the real figure is larger. What a run may conclude from a
+# replay composed with this file is bounded accordingly. The Stage 5 simulation
+# rate is not so bounded: it is warp-instructions of simulator throughput per
+# second over one atomic record in tens of thousands, and no value of these two
+# numbers changes it.
+#
+# Only the shape this corpus contains is declared. A container holding a 64-bit
+# atomic, a shared-memory ATOMS or an atomic addressed from a uniform register
+# still fails naming the key it wanted, which is the refusal working rather
+# than a gap in this file: a row nobody needs is a number nobody checked.
+
+memory.latency.global.atomic.32.regular.war = 11
+memory.latency.global.atomic.32.regular.raw = 32
+memory.latency.global.atomic.32.regular.provenance = assumed

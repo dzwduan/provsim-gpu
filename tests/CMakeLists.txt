@@ -1,0 +1,6 @@
+add_subdirectory(support)
+add_subdirectory(trace)
+add_subdirectory(engine)
+add_subdirectory(model)
+add_subdirectory(validate)
+add_subdirectory(tracer)

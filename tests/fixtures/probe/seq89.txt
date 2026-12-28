@@ -1,0 +1,41 @@
+instruction                                                stall yld  wb  rb  wmask reuse
+LDSM.16.M88.4 R64, [R2+UR6+0x800]                              2   1   4   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R8, R40.reuse.ROW, R44.COL, R8, U     1   1   7   7 000010     1
+UMOV UR6, UR9                                                  2   1   7   7 000000     0
+IADD3.X R129, R71, R114, R113, P3, P2                          1   1   7   7 000000     0
+@!UP1 UIMAD.U32 UR11, UR13, 0x1, UR7                           2   1   7   7 000000     0
+UMOV UR5, UR8                                                  2   1   7   7 000000     0
+LDGSTS.E.BYPASS.LTC128B.128 [R127], [R130.64], P0              3   1   7   1 000000     0
+UMOV UR13, UR11                                                5   1   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R12, R40.ROW, R46.COL, R12, UP0       1   1   7   7 000000     0
+LDGSTS.E.BYPASS.LTC128B.128 [R127+0x800], [R128.64], P1        2   1   7   2 000000     0
+R2P PR, R117, 0x3                                             13   0   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R16, R48.reuse.ROW, R36.COL, R16,     5   1   7   7 001000     1
+IADD3 R130, P5, P4, R104.reuse, R120, R115                     4   1   7   7 000010     1
+IADD3.X R131, R105, R112, R113, P5, P4                         2   1   7   7 000000     0
+ISETP.GT.AND P4, PT, R109, c[0x0][0x42c], PT                   2   1   7   7 000000     0
+IADD3 R128, P3, P2, R104, R118, R115                           2   1   7   7 000100     0
+IADD3 R127, R111, UR12, RZ                                     1   1   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R20, R48.reuse.ROW, R38.COL, R20,     3   1   7   7 000000     1
+IADD3.X R129, R105, R110, R113, P3, P2                         1   1   7   7 000000     0
+LDGSTS.E.BYPASS.LTC128B.128 [R127+0x6000], [R130.64], P0       1   1   7   1 000000     0
+ISETP.GT.AND P3, PT, R109, RZ, PT                              2   1   7   7 000000     0
+IADD3 R70, P2, R70, c[0x0][0x408], RZ                          2   1   7   7 000000     0
+ISETP.LT.OR P4, PT, R107, c[0x0][0x204], P4                    3   1   7   7 000000     0
+LDGSTS.E.BYPASS.LTC128B.128 [R127+0x6800], [R128.64], P1       1   1   7   1 000000     0
+IADD3 R104, P1, R104, c[0x0][0x418], RZ                        2   1   7   7 000000     0
+IADD3 R109, R109, -0x1, RZ                                     1   1   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R24, R48.ROW, R44.COL, R24, UP0       3   1   7   7 000000     0
+IADD3.X R71, R71, c[0x0][0x40c], RZ, P2, !PT                   1   1   7   7 000000     0
+LDGDEPBAR                                                      1   1   0   7 000000     0
+IADD3.X R105, R105, c[0x0][0x41c], RZ, P1, !PT                 2   1   7   7 000000     0
+SEL R126, R126, RZ, P4                                         2   1   7   7 000000     0
+SEL R117, R117, RZ, P4                                         7   1   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R32, R40.ROW, R36.COL, R32, UP0       1   1   7   7 000000     0
+DEPBAR.LE SB0, 0x4                                            15   0   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R28, R48.ROW, R46.COL, R28, UP0       1   1   7   7 000000     0
+BAR.SYNC.DEFER_BLOCKING 0x0                                    1   1   7   7 000000     0
+UISETP.GT.AND UP0, UPT, UR12, 0x4fff, UPT                     11   1   7   7 000000     0
+@!UP0 UIMAD.U32 UR10, UR12, 0x1, UR7                           2   1   7   7 000000     0
+UISETP.NE.AND UP0, UPT, UR4, 0x4, UPT                          1   0   7   7 000000     0
+QMMA.16832.F32.E5M2.E4M3 R32, R52.reuse.ROW, R56.COL, R32      5   1   7   7 010000     1

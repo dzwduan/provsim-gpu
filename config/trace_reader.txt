@@ -1,0 +1,43 @@
+# What a v1 reader will accept. Every bound the reader enforces is here and none
+# of them is in the container: DR-0011 refuses to read a budget from the file
+# being budgeted, and spec-01 s.4.6 names this the one place where a header
+# field would have been convenient and is declined.
+#
+# These are the values a run is expected to start from and not a ceiling on what
+# the format can express. A trace that exceeds one of them is refused with
+# NVTRC-E-LIMIT-EXCEEDED naming the bound, and the run is repeated with the
+# bound raised here, which is the whole point of the value being in a file the
+# operator can read.
+
+# One row per distinct function name in the traced program.
+trace.reader.max_function_count = 4096
+
+# One row per distinct logical allocation.
+trace.reader.max_allocation_count = 65536
+
+# Static instruction rows across all functions. A large fused kernel is a few
+# thousand; this admits a program two orders of magnitude past that.
+trace.reader.max_instruction_rows = 1048576
+
+# The longest single dynamic record, in bytes, header included. The largest a
+# well-formed v1 record can be is an Instruction with 32 addresses: 2 + 28 +
+# 32*12 = 414. The bound is above that so that a legal record is never refused,
+# and far below a length that would have the reader address memory the file does
+# not contain.
+trace.reader.max_record_length = 4096
+
+# Lane addresses in one Instruction record. A warp is 32 lanes and a record
+# carries at most one address per active lane.
+trace.reader.max_addresses_per_record = 32
+
+# Records in the dynamic section. At roughly 40 bytes a record this admits a
+# container of about forty gigabytes, which is past what this project's tools
+# produce and short of a count that would run for a week before failing.
+trace.reader.max_total_records = 1000000000
+
+# The target the reader accepts. spec-01 s.4.2 assigns 1 to sm_89. The container
+# states its own target and the reader compares; DR-0022 has the trusted
+# configuration decide, so a container claiming another target is refused with
+# NVTRC-E-TARGET-MISMATCH rather than decoded by whatever extractor is compiled
+# in.
+trace.reader.accepted_target_id = 1

@@ -1,0 +1,15 @@
+# Recorded by scripts/build-and-test.sh on the machine named below.
+# Every value is observed on that machine; none is assumed.
+# Written after the build and before the test phase, because a test
+# reads this record; see that script's header for why.
+machine-role: development-host
+host-identity: development.example
+operating-system: Darwin 25.5.0 arm64
+compiler-identity: AppleClang
+compiler-version: 21.0.0.21000101
+compiler-path: /usr/bin/c++
+cmake-version: 4.4.2
+build-type: Release
+recorded-at: 2026-08-13T20:00:44Z
+configure-status: 0
+build-status: 0

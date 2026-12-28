@@ -1,0 +1,51 @@
+# The Stage 4 run under the second declared A1 hash.
+#
+# spec-07 section 5 attaches a procedure to the address-mapping residual class:
+# the correlation is run twice under two different declared hashes and the delta
+# between the two runs is the sensitivity. If the delta is comparable to the
+# residual, the hash is a first-order parameter and the model owes a measurement
+# rather than a declaration.
+#
+# This file is the second run of that procedure. It replaces
+# config/run_sm89_stage4.txt in the composition rather than augmenting it:
+# support::load_config makes a key defined in two files an error naming both, so
+# memory.a1.hash cannot be overridden and the whole set of selections travels
+# with it. Every other selection below is identical to that file, deliberately,
+# because a second run that varied two things measures neither.
+#
+#     config/memory_structure.txt
+#     config/memory_latency.txt
+#     config/sm_core.txt
+#     config/sm_replay.txt
+#     config/tensor_pipe.txt
+#     config/run_sm89_stage4_a1packed.txt
+#
+# What this run produces at Stage 4 is a refusal and not a second set of cycle
+# counts. src/model/memory_params.cpp answers packed_logical with
+# NVSUP-E-FIDELITY-UNAVAILABLE, because packing allocations end to end needs
+# each allocation's base and length and spec-00 section 5.4 puts no allocation
+# table below the memory seam. That refusal is the result of the procedure at
+# this stage and it is reported as such: the sensitivity of the correlation to
+# the largest single assumption in the model is not measured here, and the
+# amount it would have accounted for stays in the unattributed class rather than
+# being declared zero. The alternative -- approximating packed_logical with the
+# mapping the coalescer already implements -- would report a delta of zero for
+# two runs that were the same run, which is the one outcome that would make the
+# procedure say something false.
+
+sm.icache.stream_buffer.entries = 8
+sm.icache.stream_buffer.entries.provenance = paper-quoted
+sm.rf.read_ports_per_bank = 1
+sm.rf.read_ports_per_bank.provenance = assumed
+
+sm.arbiter.kind = cggty
+sm.dependence.kind = control_bits
+sm.register_file.kind = banked
+sm.divergence.kind = traced
+sm.spinloop.kind = operand_driven
+
+memory.kind = fixed_latency
+sm_environment.kind = single_client
+
+# The one key this file exists to vary.
+memory.a1.hash = packed_logical

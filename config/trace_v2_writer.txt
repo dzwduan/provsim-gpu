@@ -1,0 +1,35 @@
+# What the v2 writer emits. spec-01 section 7 makes each of the four encoding
+# stages an independent selection with a null selection available, and this file
+# is where a run states which one it wants. It is a separate file from
+# config/trace_reader.txt because that file states what a reader accepts and
+# this one states what a writer produces, and the two are set by different
+# people for different runs.
+#
+# Zero is null in all four. A zero-offset container written with all four null
+# is schema 2 and a v1 record stream by layout. A run containing an interior
+# memcpy is schema 3 and adds only that self-framed record; the four stage
+# selections and their index geometry are unchanged.
+
+# spec-01 s.7.2 stage 1. Splits a block's records into per-field substreams.
+# Null: one substream holding the records as they are framed.
+trace.v2.stage.substream_decomposition = 0
+
+# Stage 2. Transforms each substream on its own, delta coding the fields whose
+# successive values are close. Null: the substream is written as it is.
+trace.v2.stage.substream_transformation = 0
+
+# Stage 3. A general-purpose compressor over the transformed substreams. Null:
+# no compression.
+trace.v2.stage.generic_compressor = 0
+
+# Stage 4, the block index. 0 is null and 1 is a flat array of entries sorted by
+# warp key. It is selected here and the other three are not, because the index
+# is what a reader needs to answer supports_warp_access() true, and a v2
+# container with the index null exists to be the other side of that comparison.
+trace.v2.stage.block_index = 1
+
+# Warp runs per block. A block is the unit the index names and, once stage 1
+# through stage 3 arrive, the unit they are applied to, so the number trades the
+# index's size against how much of a block a reader must touch to reach one warp.
+# 64 is one warp run per block for a CTA of 2048 threads at 32 lanes.
+trace.v2.writer.warps_per_block = 64

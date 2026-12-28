@@ -1,0 +1,73 @@
+# The register file cache, spec-04 section 7.
+#
+# Three sub-entries per bank, one per regular source operand position, each
+# holding what the previous read of that bank and that position returned. An
+# instruction whose compiler set the reuse flag at a position takes its operand
+# from there and spends no port cycle on it.
+#
+# Both points read three registers per instruction. They differ in whether the
+# register at an operand position is the one the instruction before it read
+# there, which is the condition ptxas sets the flag under:
+#
+#     point        reuse flags         operands reaching the file   sm_80  sm_89
+#     repeated     positions 0 and 2   1                            2      1
+#     rotated      none                3, busiest bank 2            2      2
+#
+# Both columns are read off the stored region listing and not predicted. The
+# repeated point carries .reuse on positions 0 and 2 of 127 rows in 128 on sm_89
+# and 106 in 128 on sm_80, so on sm_89 all but one instruction of the stream
+# takes two of its three operands from the reuse structure. The rotated point
+# carries no flag at all on sm_80 and 15 in 128 on sm_89, and those 15 hold
+# registers the next instruction does not read at that position, so none of them
+# can hit and the point is a no-reuse stream on both parts.
+#
+# On the Ampere host the FMA pipe accepts one instruction every two cycles, and
+# both one read and two reads on a bank cost at most that, so both points are
+# predicted at the interval and the row there states that the instrument
+# reproduces it. The mechanism is visible only where the interval is one, and
+# there the two points separate: 1 against 2, which is one port cycle saved out
+# of two on every instruction of the stream.
+#
+# The repeated point is the fixed-latency throughput row's FFMA point written in
+# another file: eight independent chains, one multiplier and one addend for all
+# of them. That row measured 2.079 on a800 and 1.110 on 4090d, and reproducing
+# those numbers here is what says this row's two points differ by the flag and
+# not by anything else about the two kernels. The rotated point is likewise the
+# register file bank row's three-register point in another file and must
+# reproduce it.
+
+row.name = register file cache
+row.entry = rf_cache
+row.mechanism = the operand reuse structure in front of the banks holds the previous read of each bank and operand position, so a source the compiler flagged as reused is delivered without a port cycle and only the operands it does not cover reach the file
+row.spec = spec-04 section 7
+row.unit = cycles per FFMA issued by one warp with no dependence, by operand adjacency
+row.expected.kind = declared
+row.expected.source = spec-04 section 7's three sub-entries per bank, applied to the reuse flags in this row's own region listing, floored by the FMA pipe interval microbench/rows/alu_throughput measures on each part
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = rf_cache_repeated, rf_cache_rotated
+
+launch.point.rf_cache_repeated.threads = 32
+launch.point.rf_cache_repeated.label = same multiplier and addend registers each instruction
+launch.point.rf_cache_repeated.sm_80.instructions = 140
+launch.point.rf_cache_repeated.sm_80.expected = 2.08
+launch.point.rf_cache_repeated.sm_80.expected.provenance = ampere-measured
+launch.point.rf_cache_repeated.sm_80.expected.bound = none
+launch.point.rf_cache_repeated.sm_89.instructions = 140
+launch.point.rf_cache_repeated.sm_89.expected = 1.11
+launch.point.rf_cache_repeated.sm_89.expected.provenance = ada-measured
+launch.point.rf_cache_repeated.sm_89.expected.bound = none
+
+launch.point.rf_cache_rotated.threads = 32
+launch.point.rf_cache_rotated.label = a multiplier and an addend per chain, no reuse possible
+launch.point.rf_cache_rotated.sm_80.instructions = 154
+launch.point.rf_cache_rotated.sm_80.expected = 2.08
+launch.point.rf_cache_rotated.sm_80.expected.provenance = ampere-measured
+launch.point.rf_cache_rotated.sm_80.expected.bound = none
+launch.point.rf_cache_rotated.sm_89.instructions = 154
+launch.point.rf_cache_rotated.sm_89.expected = 2
+launch.point.rf_cache_rotated.sm_89.expected.provenance = sass-derived
+launch.point.rf_cache_rotated.sm_89.expected.bound = none

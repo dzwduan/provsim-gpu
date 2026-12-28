@@ -1,0 +1,374 @@
+# The structural parameters of spec-05 sections 3, 6, 7 and 8, and the four
+# architecture quantities introduced as assumptions in section 13, collected
+# in one place.
+#
+# Every parameter here carries its provenance in a sibling key and not only in
+# the comment above its block, and load_memory_params refuses the load without
+# one. A comment states why a figure has the tag it has; the key is what a
+# report reads and what a check can fail on. The vocabulary is the same as the
+# latency table's: ada-measured for a figure this project measured on the
+# correlation target or read back from cudaGetDeviceProperties there,
+# ampere-measured for a figure measured on other silicon, paper-quoted for one
+# taken from a publication, assumed for one nobody has measured and this model
+# declares.
+#
+# One key here has no tag and must not acquire one:
+# memory.release_map.max_entries. It bounds a table this model keeps, not a
+# structure the part has. See load_memory_params, which reads it through its own
+# reader for that reason.
+#
+# Two keys are deliberately absent from this file and every other file this
+# plan ships. memory.kind selects the fidelity of section 8 and memory.a1.hash
+# selects the declared mapping of section 13, and both are run selections:
+# support::load_config refuses a key defined twice rather than overriding, so a
+# default here would make a run that varies either of them require an edit to
+# this file. spec-05 section 11 commits a run that varies the second across two
+# values, which is exactly the case a default would break.
+
+# ---------------------------------------------------------------------------
+# The four quantities introduced as assumptions by spec-05 section 13,
+# collected. A2 has since been resolved by a direct Ada measurement.
+#
+# An unresolved quantity is a declaration and not a measurement. A statistic
+# that depends on one must be reported with the dependency, and the reason they
+# are here rather than at their use sites is that an assumption used in three
+# places and stated in none is how a model acquires authority it has not earned.
+#
+#   A1  the mapping from a logical allocation offset to a line, and below this
+#       stage to a cache set and an L2 slice. DR-0011 keeps physical addresses
+#       out of the container, so it can only be declared. It has no default and
+#       no key here: the run names it through memory.a1.hash, and the two names
+#       this stage knows are line_aligned_allocation, which the coalescer
+#       implements, and packed_logical, which is refused because it needs an
+#       allocation table that spec-00 section 5.4 does not put below the seam.
+#       This is the load-bearing assumption of spec-05.
+#
+#   A2  the L1 and L2 line size of 128 bytes on Ada. The cache-line probe has
+#       now measured it; memory.line_bytes below is read on every access.
+#
+#   A3  L1 associativity and replacement policy. memory.l1.associativity below.
+#       memory.kind = two_level consumes it; fixed_latency has no tag array.
+#
+#   A4  the L2 address hash. memory.l2.hash below. The slice and set counts now
+#       have measured/paper sources rather than belonging to this assumption.
+# ---------------------------------------------------------------------------
+
+# [ada-measured A2] One warp covers bytes [0,127] or [4,131] from a 256-byte
+# aligned allocation. NCU reports 4/5 sectors but 1/2 L1 set accesses and 1/2
+# LTS requests for both .ca and .cg. The tag/request boundary is therefore 128
+# bytes, independently of the 32-byte transfer sector.
+memory.line_bytes = 128
+memory.line_bytes.provenance = ada-measured
+
+# [ada-measured] Nsight Compute reports L2 traffic in 32-byte sectors. The
+# 4090 memory probe records one 32-byte DRAM sector for each cold line chase.
+memory.sector_bytes = 32
+memory.sector_bytes.provenance = ada-measured
+
+# The MICRO 2025 simulator artifact's tested SM89_RTX4090 configuration states
+# `S:4:128:256`. The retained AD102 prime/probe rejects that four-set linear
+# selector: a 512-byte stride keeps line_number % 4 constant yet retains more
+# than 256 lines. The structure baseline therefore follows the 32-set,
+# carve-out-dependent organization in nv_patent/spec/sm/sm_l1_smem_tex.md. The
+# physical index hash and replacement policy are still unresolved; the 32-set
+# organization is an explicit structural hypothesis, not a workload fit.
+#
+# Effective data capacity under each shared carveout was measured on ada-01
+# with a dependent .ca
+# pointer chase. The 24-register probe varied block size and per-CTA dynamic
+# shared allocation, exposing stable 80/48/16 KiB L1 capacity tiers for the
+# target's 32/64/100 KiB carveouts. A later VMM alias probe corroborated the
+# 712-tag conflict-free floor while removing address-span and distinct-data
+# explanations, but that lower bound does not validate the 32-set/32-way
+# organization; hash and replacement remain unresolved.
+memory.l1.sets = 32
+memory.l1.sets.provenance = assumed
+memory.l1.associativity = 32
+memory.l1.associativity.provenance = assumed
+memory.l1.capacity_by_shared_carveout.0.bytes = 81920
+memory.l1.capacity_by_shared_carveout.0.bytes.provenance = ada-measured
+memory.l1.capacity_by_shared_carveout.1.bytes = 49152
+memory.l1.capacity_by_shared_carveout.1.bytes.provenance = ada-measured
+memory.l1.capacity_by_shared_carveout.2.bytes = 16384
+memory.l1.capacity_by_shared_carveout.2.bytes.provenance = ada-measured
+
+# NCU exposes 36 LTS instances on the RTX 4090. Together with the measured
+# 72 MiB capacity and the paper artifact's 512 sets per slice, this gives
+# 2 MiB and 32 ways per LTS instance.
+memory.l2.partitions = 36
+memory.l2.partitions.provenance = ada-measured
+memory.l2.capacity_bytes = 75497472
+memory.l2.capacity_bytes.provenance = ada-measured
+memory.l2.sets_per_partition = 512
+memory.l2.sets_per_partition.provenance = paper-quoted
+memory.l2.associativity = 32
+memory.l2.associativity.provenance = assumed
+
+# 4090 dependent .cg pointer chase: 4 MiB warmed in L2 is 295.63 cycles/load;
+# a random 128 MiB cycle after a separate 256 MiB eviction stream is 623.47.
+memory.l2.hit_latency_cycles = 296
+memory.l2.hit_latency_cycles.provenance = ada-measured
+memory.dram.latency_cycles = 623
+memory.dram.latency_cycles.provenance = ada-measured
+
+# NVIDIA's Ada architecture whitepaper lists twelve 32-bit memory controllers
+# for the RTX 4090. 978.8 GB/s measured streaming bandwidth. Twelve 32 B/cycle
+# partitions at the queried 2.52 GHz nominal SM clock provide 967.7 GB/s; the
+# integer channel
+# rounds the measured sustainable rate down rather than above it.
+memory.dram.partitions = 12
+memory.dram.partitions.provenance = paper-quoted
+memory.dram.partition_bytes_per_cycle = 32
+memory.dram.partition_bytes_per_cycle.provenance = ada-measured
+
+# [assumption A4] A known-inconsistent deterministic placeholder. Direct
+# per-instance LTS counters reject both plain modulo placement and this
+# allocation-XOR modulo placement, but do not identify a replacement selector.
+memory.l2.hash = allocation_xor_line
+memory.l2.hash.provenance = assumed
+
+# ---------------------------------------------------------------------------
+# The pending request table, spec-05 section 3.
+#
+# [assumed] The paper does not publish the size and no device query reports it.
+# The value admits enough outstanding warp-level accesses that a 48-warp SM is
+# not serialised by the table alone, which is the property that makes the
+# structural stall it produces distinguishable from a latency stall rather than
+# the dominant term. plan-l4-validation owns bounding it: exhaustion is
+# reported under its own statistic precisely so that a run can say whether this
+# number mattered.
+# ---------------------------------------------------------------------------
+
+memory.prt.entries = 64
+memory.prt.entries.provenance = assumed
+
+# ---------------------------------------------------------------------------
+# The L1 access port and the shared memory banks, spec-05 section 6.
+#
+# The port is the resource spec-04 section 9's issue-timing table exposes: one
+# request every two cycles from any sub-core. It is expressed as a Channel, so
+# the two-cycle interval is carried by the bandwidth rather than by a counter:
+# a line-sized request of memory.line_bytes at this bandwidth occupies the port
+# for exactly ceil(128 / 64) = 2 cycles. Changing memory.line_bytes without
+# changing this value changes the acceptance interval, which is the coupling
+# spec-05 section 6 describes and not an accident of the encoding.
+#
+# [ampere-measured] the two-cycle acceptance interval, through the port
+# bandwidth. [assumed] the hit time. No source publishes the L1 array look-up
+# time; the global 32-bit uniform load row of the section 4 table is 29 cycles
+# from issue to write-back for an access that hits, so 29 is an upper bound on
+# it and is taken as the value. Under memory.kind = fixed_latency this number
+# does not reach a completion cycle, because the section 4 row measures issue
+# to write-back and already contains the array look-up; adding both would count
+# it twice. It is the port channel's latency, which is what spec-05 section 6
+# says it is, and two_level is where it starts deciding an arrival.
+# An explicit RTX 4090 dependent .ca chain measures 36 cycles from issue to use;
+# its counter-control delta is 8192 L1 hits, zero L1 misses and zero LTS reads.
+# That interval includes dependency release and result delivery as well as the
+# cache arrays. The available counters do not separate those stages, so it does
+# not replace 29 or get divided between the tag and data latency keys below.
+#
+# [ada-measured] the shared bank geometry, 32 banks 4 bytes wide, which is the
+# documented compute capability 8.9 shared memory organisation and which
+# microbench/rows/shared_bank_conflict reads back on the target part: a warp at
+# a stride of one word costs 4.330 cycles, at 8 words 16.346, at 16 words 32.346
+# and at 32 words 64.346, which is one 128-byte phase per conflicting group of a
+# 32-bank array of 4-byte banks and no other geometry.
+# ---------------------------------------------------------------------------
+
+memory.l1.port_bytes_per_cycle = 64
+memory.l1.port_bytes_per_cycle.provenance = ampere-measured
+memory.l1.hit_latency_cycles = 29
+memory.l1.hit_latency_cycles.provenance = assumed
+
+# Fine-grained cache pipeline resources. Geometry follows the 128 KiB,
+# 32-set/32-way structural baseline and the four-bank L1 organization used by
+# the Ada frontend specification. Queue depths remain explicit assumptions until bounded on Ada;
+# they are structural inputs, not application-fit parameters.
+memory.l1.tag_banks = 4
+memory.l1.tag_banks.provenance = paper-quoted
+memory.l1.data_banks = 4
+memory.l1.data_banks.provenance = paper-quoted
+memory.l1.tag_latency_cycles = 1
+memory.l1.tag_latency_cycles.provenance = assumed
+memory.l1.data_latency_cycles = 1
+memory.l1.data_latency_cycles.provenance = assumed
+# [assumed] A 2026-08-21 RTX 4090 feasibility sweep did not identify an exact
+# L1 MSHR count. NCU verified 128 timed .ca sector misses all hit in L2, but a
+# fixed-32-warp sweep from 32 through 512 sectors had no discrete capacity knee;
+# L1 issue/service and miss returns overlap throughout the batch. The hardware
+# counter set also does not establish whether sectors from one warp instruction
+# consume model-style per-line pending entries. A follow-up removed that
+# ambiguity by making each active lane issue K separate one-line instructions;
+# its three 32..384-instruction sweeps still had no discrete wave because miss
+# returns overlapped continued injection. Raw results and sm_89 SASS are under
+# nvarchsim-cache-results-20260820/l1-mshr-feasibility-20260821/ and
+# l1-mshr-instruction-20260821-root/ on ada-01. The existing 64 therefore
+# remains an explicit assumption rather than being retagged or replaced with an
+# application-fit value.
+memory.l1.mshr_entries = 64
+memory.l1.mshr_entries.provenance = assumed
+memory.l1.fill_queue_entries = 32
+memory.l1.fill_queue_entries.provenance = assumed
+memory.l1.writeback_queue_entries = 32
+memory.l1.writeback_queue_entries.provenance = assumed
+# [ada-measured] The AD102 store-policy probe is maintained in
+# $HOME/nv_patent/spec/sm/tests/rtx4060/store_policy_probe.cu. Three
+# identical store-policy-probe NCU application replays
+# report L1 store hit/miss 3/2, one load hit after a cold store, and four sectors
+# sent to L2. L1 therefore allocates writes and remains write-through.
+memory.l1.store_policy = write_through_write_allocate
+memory.l1.store_policy.provenance = ada-measured
+
+memory.l2.tag_banks_per_partition = 2
+memory.l2.tag_banks_per_partition.provenance = assumed
+memory.l2.data_banks_per_partition = 2
+memory.l2.data_banks_per_partition.provenance = assumed
+# Three NCU runs report LTS/SM clock ratios 0.852297, 0.852435 and 0.851814.
+# Rounding the mean 0.852182 down to integer ticks keeps event ordering exact
+# and does not exceed measured service. NCU's per-instance peak metrics expose
+# one request and two 32-byte sectors per LTS tick. A 24 MiB L2-resident probe
+# reaches 99.0-99.4% of the request roof with one sector/request and 90.0-90.7%
+# of the sector roof with four sectors/request. These are independent limits:
+# neither is derived by dividing an aggregate bandwidth by the 36 instances.
+memory.l2.clock_ticks_per_1000_sm_cycles = 852
+memory.l2.clock_ticks_per_1000_sm_cycles.provenance = ada-measured
+memory.l2.requests_per_lts_cycle_per_partition = 1
+memory.l2.requests_per_lts_cycle_per_partition.provenance = ada-measured
+memory.l2.request_bytes_per_lts_cycle_per_partition = 64
+memory.l2.request_bytes_per_lts_cycle_per_partition.provenance = ada-measured
+# [assumed] A focused RTX 4090 dependent .cg probe observes the complete
+# issue-to-consumer interval, not separate LTS pipeline stages. Its 4 MiB
+# random pointer ring is entirely L2-resident according to NCU (524,288 read
+# lookup hits and zero read lookup misses) and measures 289.97 cycles/load,
+# while the earlier measurement underlying the configured 296-cycle combined
+# value reports 295.63. Their difference is unexplained. The AD102 metric
+# catalog has no tag-lookup or data-array latency event, so neither internal
+# value is inferred from either combined result or from workload error.
+memory.l2.tag_latency_cycles = 2
+memory.l2.tag_latency_cycles.provenance = assumed
+memory.l2.data_latency_cycles = 2
+memory.l2.data_latency_cycles.provenance = assumed
+memory.l2.mshr_entries_per_partition = 64
+memory.l2.mshr_entries_per_partition.provenance = assumed
+memory.l2.fill_queue_entries_per_partition = 32
+memory.l2.fill_queue_entries_per_partition.provenance = assumed
+memory.l2.writeback_queue_entries_per_partition = 32
+memory.l2.writeback_queue_entries_per_partition.provenance = assumed
+# [ada-measured] The fenced L2 probe still reports two read misses, four LTS
+# writes, and zero DRAM writes. L2 therefore allocates a dirty sub-sector mask
+# without fetching readable data and remains write-back. Raw CSV and sm_89 SASS
+# are in store-policy-20260821/final-fenced/ below the
+# nvarchsim-cache-results-20260820 campaign root on ada-01. No workload error
+# was consulted.
+memory.l2.store_policy = write_back_write_allocate_subsector
+memory.l2.store_policy.provenance = ada-measured
+
+memory.shared.bank_count = 32
+memory.shared.bank_count.provenance = ada-measured
+memory.shared.bank_bytes = 4
+memory.shared.bank_bytes.provenance = ada-measured
+
+# ---------------------------------------------------------------------------
+# The carveout limit, spec-05 section 8.
+#
+# [ada-measured] cudaGetDeviceProperties on 4090d reports
+# sharedMemPerMultiprocessor 102400 and sharedMemPerBlockOptin 101376, the
+# difference being the 1024 bytes reserved per block. 128 KB is the unified
+# structure, 100 KB is the largest shared carveout, and a block may declare at
+# most 99 KB of it.
+#
+# The carveout a launch asks for is not here. It is a per-launch input the
+# model reads from the trace's launch record, and this key is the limit above
+# which the request is refused rather than clamped.
+# ---------------------------------------------------------------------------
+
+memory.shared.block_optin_max_bytes = 101376
+memory.shared.block_optin_max_bytes.provenance = ada-measured
+
+# ---------------------------------------------------------------------------
+# The spinloop release map of spec-04 section 10.2.
+#
+# It is not part of the memory hierarchy and does not vary with fidelity, but
+# it lives on SmEnvironment because a release executed by one SM ends a wait in
+# another and that is the only device-scope object an SM already holds. The
+# bound is here because memory. is the only key prefix this plan may define;
+# sm_environment. belongs to the plan that owns the SM core.
+#
+# An insertion past the bound is NVSIM-E-RELEASE-MAP-FULL naming it, and never
+# an eviction: an evicted release is a wait that never ends, which would appear
+# as a hang rather than as a bound being reached.
+#
+# No provenance tag, and the block above used to carry [assumed] where one would
+# go. The tag records where a claim about the part came from, and this is not a
+# claim about the part: the release map is a table this model keeps so that one
+# SM's release can end another's wait, and 65536 is how large it may grow before
+# the run is failed rather than allowed to lose an entry. load_memory_params
+# reads it through a reader that does not ask for a tag, which is where that
+# distinction is stated in code.
+# ---------------------------------------------------------------------------
+
+memory.release_map.max_entries = 65536
+
+# ---------------------------------------------------------------------------
+# The two constant caches and the L1 behind them, spec-05 section 7.
+#
+# [ada-measured] the 64-cycle L0 miss penalty. The experiment is the paper's,
+# which is what establishes there are two L0 caches and not one: an address
+# warmed through LDC, then referenced by a fixed-latency instruction, is
+# delayed, which means the reference did not find what the fill left behind.
+# microbench/rows/constant_l0 runs it on both parts and reads the delay twice
+# over, once against a working set no capacity can lose and once against a
+# cyclic sweep past the capacity:
+#
+#     4090d   68.28 LDC-warmed against 4.00 resident   = 64.28
+#     4090d   68.71 sweeping 6 KB against 4.54 at 2 KB = 64.17
+#     a800    64.25 against 4.00                       = 60.25
+#     a800    64.50 against 4.50                       = 60.00
+#
+# The paper's figure was 79 and this file carried it. The number here is now the
+# target part's own, and the Ampere host reading 60 for the same experiment is
+# what says the instrument is reading the mechanism rather than a constant of
+# its own. Modelling one cache instead of two removes this number from every
+# kernel that mixes LDC with immediate constant references, which is most
+# kernels that read launch parameters.
+#
+# [assumed, with a measured floor] l1_lines. 128 lines is 8 KB and a cyclic
+# sweep of 16 KB takes the same 64 cycles as one of 6 KB on both parts, so
+# nothing steps
+# at 8 KB and the level behind the L0 holds at least the 16 KB the sweep
+# reached. 256 lines is the conservative modeled capacity at that measured
+# floor, not an exact capacity: the immediate path needs one instruction per
+# line, so a larger working set is also a larger region, and past 16 KB the
+# region stops fitting in the L0 instruction cache
+# and the row would be measuring two structures at once.
+#
+# [ada-measured] the immediate-constant fill/tag line is 64 bytes. A 16 KiB-
+# aligned reference warmed at offset zero hits through offset 60 and misses at
+# offset 64; warming offset 32 and reading offset zero also hits, ruling out a
+# 32-byte line plus only a forward adjacent-line prefetch.
+#
+# [assumed] the L1 constant miss penalty. No sweep this instrument can build
+# missed the second level, so the 200 has never been observed. The line size
+# does not change what was measured above, which is a capacity in bytes: 2 KB
+# of constant working set is resident on both parts and 6 KB is not.
+#
+# [ada-measured] l0_lines. A dependent cyclic immediate-constant sweep reads
+# 4.74 cycles/reference through 32 distinct 64-byte lines and 16.20 through 33.
+# A 32-line window shifted across the 2 KiB address boundary remains at 4.77,
+# while a shifted 33-line window repeats 16.20. An equal-length 99-reference
+# control that aliases the final site back into 32 lines remains at 4.72, so the
+# step is the data working set crossing 32 lines rather than a constant-address
+# or instruction-footprint boundary. All seven points kept 15 repetitions.
+# ---------------------------------------------------------------------------
+
+memory.constant.line_bytes = 64
+memory.constant.line_bytes.provenance = ada-measured
+memory.constant.l0_lines = 32
+memory.constant.l0_lines.provenance = ada-measured
+memory.constant.l1_lines = 256
+memory.constant.l1_lines.provenance = assumed
+memory.constant.l0_miss_penalty_cycles = 64
+memory.constant.l0_miss_penalty_cycles.provenance = ada-measured
+memory.constant.l1_miss_penalty_cycles = 200
+memory.constant.l1_miss_penalty_cycles.provenance = assumed

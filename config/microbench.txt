@@ -1,0 +1,36 @@
+# The ground-truth harness's own run settings. spec-07 sections 2 and 3.
+#
+# The prefix is `microbench.` because no other file in config/ writes under it:
+# the existing files partition the space as `sm.`, `mem.`, `tensor.`, `trace.`
+# and `run.`, and load_config rejects a key defined twice rather than letting one
+# file shadow another, so a new file has to take a component nothing else uses.
+# `microbench.` names the directory whose driver reads it, which is the only
+# reader it will ever have.
+#
+# None of these keys carries a provenance tag, and that is deliberate. spec-07
+# section 3's rule is about parameters that make a claim on hardware behaviour;
+# these make no claim, they say how the instrument is operated. Tagging a
+# repetition count `assumed` would put a tag on a decision and would make the tag
+# set look like a formality rather than a statement about evidence. The values a
+# run of this harness produces carry tags; the knobs that produced them do not.
+
+# Repetitions per point. Fifteen is what evidence-mma-measured.md used for the
+# campaign this harness must reproduce, and reproducing a number includes
+# reproducing how many times it was taken.
+microbench.repetitions = 15
+
+# A repetition whose SM clock moved by more than this between its start and its
+# end is discarded rather than averaged into the result. The measured quantity
+# is in SM clocks and not in seconds, so a clock change does not scale the value
+# directly; what it indicates is that the part changed state during the region,
+# and a repetition taken across a state change is not a repetition of the same
+# measurement. One percent is below the smallest step this part's clock domain
+# takes, so any real transition is caught.
+microbench.clock_tolerance_percent = 1.0
+
+# The reservation that forces one resident CTA is more than half the SM's shared
+# memory, and this is the margin over half. It is not zero because the reported
+# per-SM shared memory is the partition's maximum and a CTA also pays
+# reservedSharedMemPerBlock on top of what it asks for; taking exactly half would
+# leave the outcome to that accounting rather than stating it.
+microbench.reservation_margin_bytes = 4096

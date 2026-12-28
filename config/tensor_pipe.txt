@@ -1,0 +1,151 @@
+# The spec-06 section 5 tensor pipe parameters.
+#
+# Six numbers describe a part: the rate, in multiply-accumulate operations per
+# clock per SM, of each datatype and accumulate pair it implements. Everything
+# the model consumes is derived from them by
+#
+#     interval = max(tensor.interval_floor, 4 sub-cores * 2MNK / rate)
+#
+# in integers, where M, N and K are the instruction's shape. The intervals
+# themselves are deliberately not shipped. An interval is where the shape and
+# the throughput meet, and a table of intervals lets a wrong shape and a wrong
+# rate cancel in the rows that were measured while disagreeing in every row that
+# was not; a table of rates cannot hide either. A rate that does not divide the
+# product exactly is refused at load naming the key, because the quotient is a
+# whole number of cycles and rounding one would put a throughput in the model
+# that no measurement produced.
+#
+# Provenance. Every rate here is the vendor's published dense figure for the
+# part, divided by its SM count and its boost clock, and each is confirmed by
+# the microbenchmark of evidence-mma-measured.md sections 2 and 3: 21 measured
+# intervals across the two parts, every one of them the integer this table's
+# rate produces. The measurements are the check on this file and are not loaded
+# from it -- a model configured from its own validation data validates nothing.
+#
+# That confirmation is what the sibling provenance keys record, and
+# TensorPipeParams::build refuses the load without one. A published figure the
+# target part was then measured against is ada-measured; the same for the Ampere
+# host is ampere-measured; and the tag is per key rather than per file because
+# the two parts do not share a row and one row here -- the three-register
+# latency -- rests on the Ampere host alone.
+#
+# The two parts do not share a rate. On compute capability 8.9 every
+# FP32-accumulate form runs at half its FP16-accumulate counterpart and on 8.0
+# the two are equal, which is why the accumulate class is an axis of this table
+# and why no row here may be inherited from the other part. spec-06 section 5.3
+# records what that costs when it is got wrong: the vendor's own compiler
+# assumes the FP16-accumulate rate for an FP32-accumulate QMMA on Ada and issues
+# at twice the rate the hardware accepts.
+#
+# sm.pipe.tensor.interval and sm.pipe.tensor.latency no longer exist in any
+# file. They were config/sm_core.txt's placeholder for the tensor seat and they
+# were removed when the SM core was wired to this table: the SM reads a tensor
+# row's interval and latency from the derivation above, per opcode, and the pipe
+# table entry for that seat carries no number at all. A run that composes this
+# file and config/sm_core.txt therefore has exactly one source for tensor
+# timing, which is what support::load_config's refusal of a key defined in two
+# files protects everywhere else.
+
+# ---------------------------------------------------------------------------
+# Rates, in multiply-accumulate operations per clock per SM.
+#
+#   tensor.rate.<target>.<datatype>.<accumulate>
+#
+# datatype     fp16_bf16, tf32, fp8, int8
+# accumulate   fp32, fp16, int32
+#
+# fp16_bf16 is one row and not two because the measurement does not separate
+# them: on both parts every BF16 form times within 0.03 cycles of its FP16
+# counterpart at the same shape and accumulate.
+# ---------------------------------------------------------------------------
+
+# Compute capability 8.0, measured on a800, which is A100 silicon: 108 SMs at
+# 1.41 GHz. Scaled by that SM count and clock,
+#   2048 -> 311.9 TFLOPS FP16, which is the published 312.
+#   1024 -> 156.0 TFLOPS TF32, which is the published 156.
+#   4096 -> 623.8 TOPS INT8, which is the published 624.
+# There is no fp8 row: compute capability 8.0 has no FP8 matrix instruction, so
+# QMMA is absent from its instruction set rather than slow on it, and a model
+# built for this target reports it as not implemented rather than at some rate.
+tensor.rate.sm80.fp16_bf16.fp32 = 2048
+tensor.rate.sm80.fp16_bf16.fp32.provenance = ampere-measured
+tensor.rate.sm80.fp16_bf16.fp16 = 2048
+tensor.rate.sm80.fp16_bf16.fp16.provenance = ampere-measured
+tensor.rate.sm80.tf32.fp32 = 1024
+tensor.rate.sm80.tf32.fp32.provenance = ampere-measured
+tensor.rate.sm80.int8.int32 = 4096
+tensor.rate.sm80.int8.int32.provenance = ampere-measured
+
+# Compute capability 8.9, measured on 4090d, a 114-SM RTX 4090 D at 2.52 GHz.
+# The rate is per SM, so it is the same part number as the 128-SM RTX 4090 the
+# vendor publishes figures for; scaled by that SM count and clock,
+#    512 -> 165.2 TFLOPS FP16 with FP32 accumulate, the published 165.2.
+#   1024 -> 330.3 TFLOPS FP16 with FP16 accumulate, the published 330.3.
+#    256 ->  82.6 TFLOPS TF32, the published 82.6.
+#   1024 -> 330.3 TFLOPS FP8 with FP32 accumulate, the published 330.3.
+#   2048 -> 660.6 TFLOPS FP8 with FP16 accumulate, the published 660.6.
+#   2048 -> 660.6 TOPS INT8, the published 660.6.
+tensor.rate.sm89.fp16_bf16.fp32 = 512
+tensor.rate.sm89.fp16_bf16.fp32.provenance = ada-measured
+tensor.rate.sm89.fp16_bf16.fp16 = 1024
+tensor.rate.sm89.fp16_bf16.fp16.provenance = ada-measured
+tensor.rate.sm89.tf32.fp32 = 256
+tensor.rate.sm89.tf32.fp32.provenance = ada-measured
+tensor.rate.sm89.fp8.fp32 = 1024
+tensor.rate.sm89.fp8.fp32.provenance = ada-measured
+tensor.rate.sm89.fp8.fp16 = 2048
+tensor.rate.sm89.fp8.fp16.provenance = ada-measured
+tensor.rate.sm89.int8.int32 = 2048
+tensor.rate.sm89.int8.int32.provenance = ada-measured
+
+# ---------------------------------------------------------------------------
+# The initiation-interval floor.
+#
+# The rate rule alone gives 2 cycles for IMMA.8816.S8 on compute capability 8.0.
+# It measures 4.06. On sm_89 the smallest rate-derived interval is already four,
+# so Ada does not independently identify this floor. That is the whole of its support: it
+# is not to be extended to a second condition, fitted around, or deleted because
+# a later row seems to want a different value. A part on which more shapes fall
+# below it is a part whose issue path needs measuring, not a floor that needs
+# raising.
+# ---------------------------------------------------------------------------
+tensor.interval_floor = 4
+tensor.interval_floor.provenance = ampere-measured
+
+# ---------------------------------------------------------------------------
+# The fixed latency of an isolated instruction, by the number of A and B
+# registers it reads.
+#
+#   tensor.latency.by_source_regs.<count>
+#
+# Across both parts the issue-to-result time of an MMA is a function of that
+# count and of nothing else -- not of the shape, not of the datatype, not of the
+# accumulate class. Three counts occur in the measured taxonomy and all three
+# are here; a shape reading some other number of registers is a named failure at
+# load rather than the nearest row.
+#
+#   2 registers   IMMA.8816.S8, measured 14.02 on sm_80 and 14.03 on sm_89
+#   3 registers   HMMA.1688.*,  measured 17.01 on sm_80
+#   6 registers   everything else, measured 24.02 to 24.05 on both parts
+#
+# The dependent-chain time the model reports is the larger of this and the
+# interval, which is why the sm_89 HMMA.16816.F32 chain is 32 and not 24.
+#
+# One row is carried as measured and unexplained: HMMA.1688.F32 on sm_89 has 3
+# source registers and an interval of 16, so this table gives it 17, and it
+# measures 18.34. The residual is not modelled and no constant here is adjusted
+# to absorb it, because the same adjustment would move the eight rows that
+# already agree.
+# ---------------------------------------------------------------------------
+#
+# The tags differ by row and say which part each rests on. Two and six
+# registers were measured on both, so they are the target part's. Three was
+# measured on sm_80 only: the sm_89 shape that reads three registers is the
+# HMMA.1688.F32 above, which measures 18.34 against this row's 17, so the target
+# part has no confirming measurement for it and the tag says so.
+tensor.latency.by_source_regs.2 = 14
+tensor.latency.by_source_regs.2.provenance = ada-measured
+tensor.latency.by_source_regs.3 = 17
+tensor.latency.by_source_regs.3.provenance = ampere-measured
+tensor.latency.by_source_regs.6 = 24
+tensor.latency.by_source_regs.6.provenance = ada-measured

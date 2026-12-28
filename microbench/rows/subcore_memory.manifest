@@ -1,0 +1,86 @@
+# Row 2 of the acceptance set: the sub-core memory issue rate, spec-04 section 9
+# together with spec-05. The expected values are that section's steady-state
+# period per sub-core, 4, 4, 6 and 8 cycles for one to four active sub-cores.
+#
+# The tag is paper-quoted on both architectures. The table is the dissection
+# paper's, taken on neither of this project's two hosts, and quoting it as
+# ampere-measured on the Ampere host would claim a measurement this project did
+# not take. The bound is none because the source states none: it prints integers
+# and no dispersion. That is a statement about the source and not a tolerance
+# this row is scored against -- DR-0003 has no numeric gate, and the run reports
+# what it measured beside what was expected.
+#
+# What it measured, on 2026-08-13, is recorded in docs/validation/. The two
+# hosts do not agree with each other and only one of them agrees with the table:
+#
+#     active sub-cores      1       2       3       4
+#     expected              4       4       6       8
+#     sm_89 (4090d)         4.330   4.340   6.306   8.239
+#     sm_80 (a800)          4.299   4.307   4.322   4.317
+#
+# The Ada part reproduces the table. The Ampere part stays at one load per four
+# cycles per sub-core however many sub-cores are active, which is what a shared
+# side accepting about one request per cycle rather than one per two would do:
+# four sub-cores at one per four cycles is one per cycle, so the structure the
+# four share never becomes the binding constraint there. The expected values
+# stay as the table states them. This is a disagreement between a quoted table
+# and a part, reported where the number is quoted; it is not a reason to fit the
+# expected value to what was measured.
+
+row.name = sub-core memory issue rate
+row.entry = subcore_memory
+row.mechanism = the sub-core sustains one memory instruction every four cycles through its own address calculation, and the structures the four sub-cores share accept one request every two cycles, so the period each sub-core sees depends on how many of them are active
+row.spec = spec-04 section 9 with spec-05
+row.unit = cycles per shared-memory load issued by one warp
+row.expected.kind = declared
+row.expected.source = spec-04 section 9, the steady-state period per sub-core
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = subcore_memory_w1, subcore_memory_w2, subcore_memory_w3, subcore_memory_w4
+
+launch.point.subcore_memory_w1.threads = 32
+launch.point.subcore_memory_w1.label = 1 active sub-core
+launch.point.subcore_memory_w1.sm_80.instructions = 84
+launch.point.subcore_memory_w1.sm_80.expected = 4
+launch.point.subcore_memory_w1.sm_80.expected.provenance = paper-quoted
+launch.point.subcore_memory_w1.sm_80.expected.bound = none
+launch.point.subcore_memory_w1.sm_89.instructions = 84
+launch.point.subcore_memory_w1.sm_89.expected = 4
+launch.point.subcore_memory_w1.sm_89.expected.provenance = paper-quoted
+launch.point.subcore_memory_w1.sm_89.expected.bound = none
+
+launch.point.subcore_memory_w2.threads = 64
+launch.point.subcore_memory_w2.label = 2 active sub-cores
+launch.point.subcore_memory_w2.sm_80.instructions = 84
+launch.point.subcore_memory_w2.sm_80.expected = 4
+launch.point.subcore_memory_w2.sm_80.expected.provenance = paper-quoted
+launch.point.subcore_memory_w2.sm_80.expected.bound = none
+launch.point.subcore_memory_w2.sm_89.instructions = 84
+launch.point.subcore_memory_w2.sm_89.expected = 4
+launch.point.subcore_memory_w2.sm_89.expected.provenance = paper-quoted
+launch.point.subcore_memory_w2.sm_89.expected.bound = none
+
+launch.point.subcore_memory_w3.threads = 96
+launch.point.subcore_memory_w3.label = 3 active sub-cores
+launch.point.subcore_memory_w3.sm_80.instructions = 84
+launch.point.subcore_memory_w3.sm_80.expected = 6
+launch.point.subcore_memory_w3.sm_80.expected.provenance = paper-quoted
+launch.point.subcore_memory_w3.sm_80.expected.bound = none
+launch.point.subcore_memory_w3.sm_89.instructions = 84
+launch.point.subcore_memory_w3.sm_89.expected = 6
+launch.point.subcore_memory_w3.sm_89.expected.provenance = paper-quoted
+launch.point.subcore_memory_w3.sm_89.expected.bound = none
+
+launch.point.subcore_memory_w4.threads = 128
+launch.point.subcore_memory_w4.label = 4 active sub-cores
+launch.point.subcore_memory_w4.sm_80.instructions = 84
+launch.point.subcore_memory_w4.sm_80.expected = 8
+launch.point.subcore_memory_w4.sm_80.expected.provenance = paper-quoted
+launch.point.subcore_memory_w4.sm_80.expected.bound = none
+launch.point.subcore_memory_w4.sm_89.instructions = 84
+launch.point.subcore_memory_w4.sm_89.expected = 8
+launch.point.subcore_memory_w4.sm_89.expected.provenance = paper-quoted
+launch.point.subcore_memory_w4.sm_89.expected.bound = none

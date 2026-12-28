@@ -1,0 +1,92 @@
+# LDSM on the shared-memory path, spec-05 section 6.
+#
+# src/model/tensor_opcode.cpp classifies LDSM as a FragmentLoad and states that
+# its timing belongs to spec-05 and not to the tensor unit. The three forms move
+# 128, 256 and 512 bytes for one warp, and the shared bank array's rate is what
+# microbench/rows/shared_bank_conflict already read on both parts: 4.299, 16.330,
+# 32.330 and 64.330 on a800 and 4.330, 16.346, 32.346 and 64.346 on 4090d for 1,
+# 8, 16 and 32 phases, which is two cycles a phase above a four-cycle floor.
+#
+#     point   fragments   bytes   phases   max(4, 2 * phases)
+#     x1          1        128       1        4
+#     x2          2        256       2        4
+#     x4          4        512       4        8
+#
+# The x4 point is the one that can disagree. x1 and x2 are both at the floor, so
+# they say only that LDSM is not more expensive than a shared load; the step to 8
+# at 512 bytes is what says the bank array is what serves it. An LDSM with a path
+# of its own would not step there, and an LDSM priced as a tensor operation would
+# not read the shared rate at any of the three.
+#
+# The row's whole overhead is the loop's own three instructions against eight
+# LDSMs, which is under half a cycle per operation at these values. Nothing pins
+# the accesses inside the interval and nothing needs to: the destinations are
+# dead at the back edge, which is the condition under which ptxas sank every
+# global load of the coalescing row out of its loop, but ldmatrix.sync is a
+# warp-collective instruction and the listing shows all eight of them inside the
+# back edge on both architectures.
+#
+# What the three points read. On 4090d 6.508, 6.748 and 10.732; on a800 6.374,
+# 6.748 and 10.732. The two hosts agree to three decimals at x2 and x4, and the
+# step from two phases to four is 3.984 on both, which is the two cycles a phase
+# the expectation is built from and the reason the row can say LDSM is served by
+# the bank array: a path of its own would not step there, and it steps by exactly
+# what 256 more bytes cost the array.
+#
+# The absolute values are about 2.4 cycles above the expectation at every point,
+# and the row does not resolve what that is. It is not the loop: three
+# instructions against eight LDSMs is a quarter of a cycle each, and the
+# shared_bank_conflict row carries twenty instructions against sixty-four loads
+# and reads 4.299 for the same one phase this row reads 6.374 for. An LDSM
+# therefore costs the issuing warp about two cycles more than a shared load of
+# the same phase count, which is a property of the instruction and not of the
+# array, and no parameter in the shipped configuration holds it. The expectation
+# stays at what the array's rate predicts, with the difference reported rather
+# than folded in.
+
+row.name = LDSM is a shared-memory access
+row.entry = ldsm
+row.mechanism = LDSM reads its fragments through the shared memory bank array, so its cost is the array's rate applied to the bytes the form moves and not a property of the tensor unit
+row.spec = spec-05 section 6
+row.unit = cycles per LDSM issued by one warp
+row.expected.kind = declared
+row.expected.source = the shared bank array rate microbench/rows/shared_bank_conflict measures on the same host, two cycles per 128-byte phase above a four-cycle floor
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = ldsm_x1, ldsm_x2, ldsm_x4
+
+launch.point.ldsm_x1.threads = 32
+launch.point.ldsm_x1.label = one fragment, 128 bytes, one phase
+launch.point.ldsm_x1.sm_80.instructions = 12
+launch.point.ldsm_x1.sm_80.expected = 4
+launch.point.ldsm_x1.sm_80.expected.provenance = ampere-measured
+launch.point.ldsm_x1.sm_80.expected.bound = none
+launch.point.ldsm_x1.sm_89.instructions = 12
+launch.point.ldsm_x1.sm_89.expected = 4
+launch.point.ldsm_x1.sm_89.expected.provenance = ada-measured
+launch.point.ldsm_x1.sm_89.expected.bound = none
+
+launch.point.ldsm_x2.threads = 32
+launch.point.ldsm_x2.label = two fragments, 256 bytes, two phases
+launch.point.ldsm_x2.sm_80.instructions = 12
+launch.point.ldsm_x2.sm_80.expected = 4
+launch.point.ldsm_x2.sm_80.expected.provenance = ampere-measured
+launch.point.ldsm_x2.sm_80.expected.bound = none
+launch.point.ldsm_x2.sm_89.instructions = 12
+launch.point.ldsm_x2.sm_89.expected = 4
+launch.point.ldsm_x2.sm_89.expected.provenance = ada-measured
+launch.point.ldsm_x2.sm_89.expected.bound = none
+
+launch.point.ldsm_x4.threads = 32
+launch.point.ldsm_x4.label = four fragments, 512 bytes, four phases
+launch.point.ldsm_x4.sm_80.instructions = 12
+launch.point.ldsm_x4.sm_80.expected = 8
+launch.point.ldsm_x4.sm_80.expected.provenance = ampere-measured
+launch.point.ldsm_x4.sm_80.expected.bound = none
+launch.point.ldsm_x4.sm_89.instructions = 12
+launch.point.ldsm_x4.sm_89.expected = 8
+launch.point.ldsm_x4.sm_89.expected.provenance = ada-measured
+launch.point.ldsm_x4.sm_89.expected.bound = none

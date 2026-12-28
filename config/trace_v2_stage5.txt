@@ -1,0 +1,45 @@
+# The v2 writer with all four stages of spec-01 s.7.2 selected. Load it instead
+# of config/trace_v2_writer.txt to produce an encoded container; the shipped
+# file keeps the three byte-changing stages null, because a container written
+# with them null is the artefact every other selection is defined against and is
+# what the rest of the project reads today.
+#
+# Each key below is an independent selection and each admits 0. Turning one off
+# turns one stage off and leaves the others where they are, which is what
+# plan-l1-v2-stages AC-6 attributes bytes with: write the container twice,
+# differing in one key, and the difference is that stage's contribution on that
+# trace. The stages preserve whichever schema version the null-stage image uses
+# and change nothing about what a reader delivers.
+
+# Stage 1, the substream decomposition. 0 is null, one substream per frame
+# holding the records as they are framed; 1 is the four substreams s.7.2 names,
+# S1 control flow, S2 masks, S3 addresses, S4 operands.
+trace.v2.stage.substream_decomposition = 1
+
+# Stage 2, the per-substream transformation, as a mask over those four: bit 0
+# S1, bit 1 S2, bit 2 S3, bit 3 S4, so 15 is all four and 0 is null. A substream
+# whose bit is clear is written as the record bytes it holds. The mask is what
+# makes one substream's transformation separately disableable without changing
+# the encoding of the other three.
+trace.v2.stage.substream_transformation = 15
+
+# Stage 3, the generic compressor: 0 null, 1 LZ4, 2 zstd. It is applied to each
+# substream separately and never spans a frame, so a reader that wanted one
+# warp would decompress one frame and not the file. zstd rather than LZ4 here
+# because this file is the one selection a run reaches for when it wants the
+# stages on, and the ratio is what it wants; a run that wants the decode rate
+# instead sets 1. The measurement that would decide between them on this
+# project's own traces belongs to plan-l4-validation and has not been made, so
+# neither number is quoted here.
+trace.v2.stage.generic_compressor = 2
+
+# Stage 4, the block index, as in config/trace_v2_writer.txt. Selected, because
+# the index is what a reader needs to answer supports_warp_access() true and
+# nothing about the other three stages changes that.
+trace.v2.stage.block_index = 1
+
+# Warp runs per block, as in config/trace_v2_writer.txt. With the three
+# byte-changing stages selected this is also the unit the compressor and every
+# predictor reset at, so it trades ratio against how much of a container a
+# reader must decode to reach one warp.
+trace.v2.writer.warps_per_block = 64

@@ -1,0 +1,252 @@
+# Instruction supply, spec-04 section 3.
+#
+# Every other row in this set holds the code still and varies what it asks the
+# machine for. This one holds what it asks for still -- independent FFMA over
+# eight accumulators, the same body at every point -- and varies where that code
+# has to come from.
+#
+# config/sm_core.txt sizes the two levels: 128-byte lines of eight 16-byte
+# instructions, an L0 of 16 sets by 4 ways per sub-core, which is 8 KB, and a
+# shared L1 of 64 sets by 8 ways, which is 64 KB. The footprint is built out of
+# separate called functions of 531 instructions each, and the sweep multiplies
+# how many of them one pass walks:
+#
+#     point        blocks   footprint   under spec-04's sizes
+#     1_block         1      8.3 KB     one L0
+#     4_blocks        4     33.1 KB     four L0, half the L1
+#     5_blocks        5     41.4 KB     five L0, inside the L1
+#     6_blocks        6     49.7 KB     six L0, inside the L1
+#     7_blocks        7     58.0 KB     seven L0, inside the L1
+#     8_blocks        8     66.3 KB     four per cent past the L1
+#     12_blocks      12     99.4 KB     half again past it
+#     16_blocks      16    132.5 KB     twice the L1
+#     32_blocks      32    265.0 KB     four times the L1
+#
+# The 41.4, 49.7 and 58.0 KB points refine the interval between the earlier
+# 33.1 KB point and the first footprint past the configured 64 KB L1. If they
+# hold the issue interval and 66.3 KB does not, the supply boundary is narrowed
+# to (58.0, 66.3] KB. That remains a bracket, not an identification of cache
+# capacity or of how it divides into sets and ways.
+#
+# The blocks are called in the same order every pass, so a level too small for
+# the footprint misses on every line of it rather than on some of them: a cyclic
+# walk evicts exactly the line it is about to want next. Each point executes as
+# many complete passes as fit in the 1024-call budget: 5, 6, 7 and 12 blocks run
+# 1020, 1020, 1022 and 1020 calls respectively, while the divisors of 1024 run
+# all 1024. The operation count is formed from passes actually run, so every
+# result divides by its own executed call count rather than by the budget.
+#
+# The expected value is the same at every point and that is the prediction being
+# tested. A pipe that accepts one FFMA every interval cycles sets the floor, and
+# spec-04 section 3 says the front end holds that floor at any footprint: the L0
+# misses go to a stream buffer whose depth spec-04 section 11 sweeps and which
+# prefetches a sequential stream, and a stream it covers costs nothing beyond
+# the issue interval. If it does not cover the stream the cost is a fill every
+# eight instructions, which is 2.5 cycles an instruction from the L1's 20 and 25
+# from the 200 beyond it. The row reads which of those the hardware does.
+#
+# What the original six points read, and what two hosts say that one could not.
+#
+#     footprint    a800 (sm_80)   4090d (sm_89)
+#       8.3 KB        2.203          1.211
+#      33.1 KB        2.195          1.151
+#      66.3 KB        2.201          1.470
+#      99.4 KB        2.178          2.411
+#     132.5 KB        3.402          3.640
+#     265.0 KB        4.878          5.508
+#
+# Read as cycles the two columns look like different machines: a800 holds its
+# floor to 99.4 KB and 4090d leaves its at 66.3 KB. Read as the rate the front
+# end delivered -- one over the value, instructions a cycle -- they are one
+# machine:
+#
+#     footprint    a800    4090d    ratio
+#       8.3 KB     0.454   0.826
+#      33.1 KB     0.456   0.869
+#      66.3 KB     0.454   0.680
+#      99.4 KB     0.459   0.415    1.11
+#     132.5 KB     0.294   0.275    1.07
+#     265.0 KB     0.205   0.182    1.13
+#
+# Where both parts are supply-limited they deliver the same rate to within a
+# tenth, and that tenth is the same at every footprint. What differs is the
+# demand: an FMA pipe that accepts a warp instruction every 2.079 cycles asks
+# the front end for 0.48 instructions a cycle and one that accepts every 1.110
+# asks for 0.90. So the part that notices a supply of 0.68 is the part whose
+# demand is 0.90, and a800 is not flat to 99.4 KB because its front end is
+# better there -- it is flat because 0.459 is all it was asking for. At 99.4 KB
+# it is exactly at the crossover: 0.459 is 1.11 times the 0.415 the other part
+# reports at the same footprint, which is the offset the two supply-limited
+# points already establish.
+#
+# That is what the sm_80 host is for, and it is not a check of the instrument
+# here so much as the second observation the conclusion needs. One host alone
+# would have read a boundary between 99.4 KB and 132.5 KB on a800, or one
+# between 33.1 KB and 66.3 KB on 4090d, and would have had no way to tell that
+# these are the same front end seen through two different demands.
+#
+# The finding for config: the footprint at which the supply stops covering the
+# demand of the more demanding part is in (58.0, 66.3] KB. The L1 config gives
+# the part 64 sets by 8 ways of 128 bytes, which is 64 KB. The geometry is stated
+# in config as not published for this part; this row brackets its effective
+# supply boundary around the assumed value but does not identify that value.
+# Nothing is retagged: the bracket is consistent with 64 KB and says nothing at
+# all about how the capacity divides into sets and ways. assumed remains the
+# truthful tag and the bracket is recorded beside it.
+#
+# The finding for the sweep: past that boundary the cost is not the fill. A
+# 128-byte line is eight instructions, so the value at 265.0 KB is 39 cycles a
+# line on a800 and 44 on 4090d, against the 200 config carries for a miss past
+# the L1. Between eight and nine tenths of the fill is covered by whatever runs
+# ahead of the fetch, and the row cannot say how deep it is: a walk that only
+# goes forwards is covered by any prefetcher deep enough, and the depth would
+# have to be read by a pattern that outruns it. What the sweep over
+# sm.icache.stream_buffer.entries gains is a target rather than a value -- an
+# entry count that predicts 25 cycles an instruction at 265 KB is refuted by
+# this row, and one that predicts the issue interval there is refuted too.
+#
+# What the row cannot separate is the L0 from the stream buffer. 33.1 KB is four
+# times the 8 KB L0 config gives a sub-core and it costs exactly what 8.3 KB
+# costs on both parts, so either the L0 holds more than config says or the
+# buffer ahead of it covers every miss. A forward walk cannot tell those apart
+# and this row does not claim to.
+#
+# One property of the launch is worth stating because it is in the number. The
+# harness runs one CTA on every SM, so all 108 or 128 of them walk the same
+# footprint at the same time and the misses of the large points are served to
+# all of them at once. At 265.0 KB each SM takes a line every 39 cycles, which
+# is under 400 bytes a cycle across the part and far from what the L2 delivers,
+# so the rate is not bandwidth; but it is measured with the L2 holding one hot
+# copy for everybody, and a single-SM version of this row is not a launch this
+# harness makes.
+#
+# The region holds two instructions a call and nothing else: the call site, the
+# argument the ABI wants and, once round the pass loop, the counter and its
+# branch. The code the row measures is in the called blocks, and the listing
+# check that covers it is the one this row states rather than the region count:
+# the thirty-two-block kernel calls thirty-two distinct addresses 530
+# instructions apart, so the toolchain emitted thirty-two blocks and not one
+# block called thirty-two times.
+#
+# A later same-binary RTX 4090 refinement reads 1.151, 1.144, 1.142, 1.148 and
+# 1.482 cycles per instruction at 33.1, 41.4, 49.7, 58.0 and 66.3 KB. All 15
+# repetitions survived and their bound spreads are 0.0000 through 58.0 KB and
+# 0.0004 at 66.3 KB. CUDA 12.6 emits 531 instructions in each five-block body
+# and 530 in each six-, seven- and eight-block body; the common 531 divisor
+# understates the latter three results by 0.19 per cent and cannot account for
+# the 66.3 KB step.
+# The complete record and listing are named in
+# docs/evidence/evidence-rtx4090-config.md.
+
+row.name = instruction supply
+row.entry = instruction_supply
+row.mechanism = a warp issues no faster than the front end delivers, so a body of independent arithmetic whose static footprint outgrows a cache level costs the fill of that level unless the stream buffer ahead of it covers the walk
+row.spec = spec-04 section 3
+row.unit = cycles per instruction of the walked footprint
+row.expected.kind = declared
+row.expected.source = spec-04 section 8's width rule for the FMA pipe on each part, which spec-04 section 3 predicts the front end holds at any footprint a sequential stream buffer covers
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = instruction_supply_1_block, instruction_supply_4_blocks, instruction_supply_5_blocks, instruction_supply_6_blocks, instruction_supply_7_blocks, instruction_supply_8_blocks, instruction_supply_12_blocks, instruction_supply_16_blocks, instruction_supply_32_blocks
+
+launch.point.instruction_supply_1_block.threads = 32
+launch.point.instruction_supply_1_block.label = one block, 8.3 KB, one L0 under spec-04's sizes
+launch.point.instruction_supply_1_block.sm_80.instructions = 6
+launch.point.instruction_supply_1_block.sm_80.expected = 2
+launch.point.instruction_supply_1_block.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_1_block.sm_80.expected.bound = none
+launch.point.instruction_supply_1_block.sm_89.instructions = 6
+launch.point.instruction_supply_1_block.sm_89.expected = 1
+launch.point.instruction_supply_1_block.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_1_block.sm_89.expected.bound = none
+
+launch.point.instruction_supply_4_blocks.threads = 32
+launch.point.instruction_supply_4_blocks.label = four blocks, 33.1 KB, past the L0 and inside the L1
+launch.point.instruction_supply_4_blocks.sm_80.instructions = 12
+launch.point.instruction_supply_4_blocks.sm_80.expected = 2
+launch.point.instruction_supply_4_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_4_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_4_blocks.sm_89.instructions = 12
+launch.point.instruction_supply_4_blocks.sm_89.expected = 1
+launch.point.instruction_supply_4_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_4_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_5_blocks.threads = 32
+launch.point.instruction_supply_5_blocks.label = five blocks, 41.4 KB, between the prior inside-L1 point and the first point past the configured L1
+launch.point.instruction_supply_5_blocks.sm_80.instructions = 14
+launch.point.instruction_supply_5_blocks.sm_80.expected = 2
+launch.point.instruction_supply_5_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_5_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_5_blocks.sm_89.instructions = 14
+launch.point.instruction_supply_5_blocks.sm_89.expected = 1
+launch.point.instruction_supply_5_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_5_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_6_blocks.threads = 32
+launch.point.instruction_supply_6_blocks.label = six blocks, 49.7 KB, between the prior inside-L1 point and the first point past the configured L1
+launch.point.instruction_supply_6_blocks.sm_80.instructions = 16
+launch.point.instruction_supply_6_blocks.sm_80.expected = 2
+launch.point.instruction_supply_6_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_6_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_6_blocks.sm_89.instructions = 16
+launch.point.instruction_supply_6_blocks.sm_89.expected = 1
+launch.point.instruction_supply_6_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_6_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_7_blocks.threads = 32
+launch.point.instruction_supply_7_blocks.label = seven blocks, 58.0 KB, between the prior inside-L1 point and the first point past the configured L1
+launch.point.instruction_supply_7_blocks.sm_80.instructions = 18
+launch.point.instruction_supply_7_blocks.sm_80.expected = 2
+launch.point.instruction_supply_7_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_7_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_7_blocks.sm_89.instructions = 18
+launch.point.instruction_supply_7_blocks.sm_89.expected = 1
+launch.point.instruction_supply_7_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_7_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_8_blocks.threads = 32
+launch.point.instruction_supply_8_blocks.label = eight blocks, 66.3 KB, the first footprint past the L1 config gives the part
+launch.point.instruction_supply_8_blocks.sm_80.instructions = 20
+launch.point.instruction_supply_8_blocks.sm_80.expected = 2
+launch.point.instruction_supply_8_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_8_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_8_blocks.sm_89.instructions = 20
+launch.point.instruction_supply_8_blocks.sm_89.expected = 1
+launch.point.instruction_supply_8_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_8_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_12_blocks.threads = 32
+launch.point.instruction_supply_12_blocks.label = twelve blocks, 99.4 KB, half again past it
+launch.point.instruction_supply_12_blocks.sm_80.instructions = 28
+launch.point.instruction_supply_12_blocks.sm_80.expected = 2
+launch.point.instruction_supply_12_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_12_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_12_blocks.sm_89.instructions = 28
+launch.point.instruction_supply_12_blocks.sm_89.expected = 1
+launch.point.instruction_supply_12_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_12_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_16_blocks.threads = 32
+launch.point.instruction_supply_16_blocks.label = sixteen blocks, 132.5 KB, twice the L1
+launch.point.instruction_supply_16_blocks.sm_80.instructions = 36
+launch.point.instruction_supply_16_blocks.sm_80.expected = 2
+launch.point.instruction_supply_16_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_16_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_16_blocks.sm_89.instructions = 37
+launch.point.instruction_supply_16_blocks.sm_89.expected = 1
+launch.point.instruction_supply_16_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_16_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+
+launch.point.instruction_supply_32_blocks.threads = 32
+launch.point.instruction_supply_32_blocks.label = thirty-two blocks, 265.0 KB, four times the L1
+launch.point.instruction_supply_32_blocks.sm_80.instructions = 68
+launch.point.instruction_supply_32_blocks.sm_80.expected = 2
+launch.point.instruction_supply_32_blocks.sm_80.expected.provenance = paper-quoted
+launch.point.instruction_supply_32_blocks.sm_80.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests
+launch.point.instruction_supply_32_blocks.sm_89.instructions = 69
+launch.point.instruction_supply_32_blocks.sm_89.expected = 1
+launch.point.instruction_supply_32_blocks.sm_89.expected.provenance = paper-quoted
+launch.point.instruction_supply_32_blocks.sm_89.expected.bound = the front end keeps ahead of the issue rate at this footprint, which is what the point tests

@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "purpose": "production-model-forward-cycle-validation",
+  "accuracy_policy": {
+    "metric": "unweighted per-launch mean absolute percentage error",
+    "hardware_cycle_metric": "sm__cycles_elapsed.max",
+    "use": "report_only",
+    "parameter_fitting": "forbidden"
+  },
+  "target": {
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "compute_capability": "8.9",
+    "sm_count": 128,
+    "device": 0,
+    "driver": "565.57.01"
+  },
+  "toolchain": {
+    "cuda": "12.6.85",
+    "nsight_compute": "2024.3.2.0",
+    "nsight_systems": "2024.5.1.113-245134619542v0",
+    "nvbit": "1.8",
+    "trace_format": "nvtrc-v2-schema-4"
+  },
+  "model_target": {
+    "sku": "rtx4090",
+    "compute_capability": 89,
+    "sm_count": 128
+  },
+  "simulation": {
+    "reader": "v2",
+    "full_gpu": true,
+    "config_files": [
+      "config/trace_reader.txt",
+      "config/target_rtx4090.txt",
+      "config/memory_structure.txt",
+      "config/memory_latency.txt",
+      "config/sm_core.txt",
+      "config/sm_replay.txt",
+      "config/tensor_pipe.txt",
+      "config/run_sm89_full_gpu.txt",
+      "config/run_model_workloads.txt"
+    ]
+  },
+  "workloads": [
+    {
+      "id": "gpt2-124m-bf16-forward",
+      "scenario": "decoder-only-inference",
+      "phase": "prefill-forward",
+      "family": "gpt2",
+      "source": {
+        "repository": "https://github.com/karpathy/llm.c.git",
+        "commit": "f1e2ace651495b74ae22d45d1723443fd00ecd3a",
+        "checkout": "${NVARCHSIM_LLMC_ROOT}"
+      },
+      "runtime": {
+        "kind": "native-cuda",
+        "binary": "train_gpt2cu",
+        "binary_size_bytes": 1450632,
+        "cuda": "12.6",
+        "precision": "bfloat16"
+      },
+      "weights": {
+        "kind": "pretrained-checkpoint",
+        "file": "gpt2_124M_bf16.bin",
+        "size_bytes": 248952832
+      },
+      "inputs": [
+        {
+          "file": "dev/data/tinyshakespeare/tiny_shakespeare_train.bin",
+          "size_bytes": 611544,
+          "role": "loader-initialization-only"
+        },
+        {
+          "file": "dev/data/tinyshakespeare/tiny_shakespeare_val.bin",
+          "size_bytes": 66560,
+          "role": "forward-input"
+        }
+      ],
+      "forward": {
+        "batch_size": 1,
+        "sequence_length": 64,
+        "validation_batches": 1,
+        "nvtx_range": "validation",
+        "expected_launches": 196
+      },
+      "working_directory": "${NVARCHSIM_LLMC_ROOT}",
+      "command": [
+        "./train_gpt2cu",
+        "-e",
+        "gpt2_124M_bf16.bin",
+        "-i",
+        "dev/data/tinyshakespeare/tiny_shakespeare_train.bin",
+        "-j",
+        "dev/data/tinyshakespeare/tiny_shakespeare_val.bin",
+        "-b",
+        "1",
+        "-t",
+        "64",
+        "-d",
+        "64",
+        "-x",
+        "0",
+        "-v",
+        "100",
+        "-m",
+        "1",
+        "-s",
+        "1",
+        "-g",
+        "1",
+        "-w",
+        "0",
+        "-r",
+        "1"
+      ],
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": "0",
+        "LD_LIBRARY_PATH_PREFIX": "${NVARCHSIM_CUDA_ROOT}/lib64"
+      }
+    },
+    {
+      "id": "bert-base-fp32-forward",
+      "scenario": "encoder-inference",
+      "phase": "encoder-forward",
+      "family": "bert",
+      "source": {
+        "repository": "https://github.com/huggingface/transformers.git",
+        "package_version": "5.15.1",
+        "script": "workloads/bert_base_forward.py"
+      },
+      "runtime": {
+        "kind": "pytorch",
+        "python": "3.10.12",
+        "torch": "2.13.0+cu126",
+        "cuda": "12.6",
+        "precision": "float32",
+        "float32_matmul_precision": "high"
+      },
+      "weights": {
+        "kind": "deterministic-standard-initialization",
+        "pretrained": false,
+        "seed": 20260827,
+        "limitation": "This workload validates the complete standard BERT-base architecture and does not claim pretrained-model output accuracy."
+      },
+      "architecture": {
+        "class": "BertModel(BertConfig())",
+        "parameters": 109482240,
+        "layers": 12,
+        "hidden_size": 768,
+        "attention_heads": 12
+      },
+      "forward": {
+        "batch_size": 1,
+        "sequence_length": 128,
+        "nvtx_range": "bert-base-forward",
+        "expected_launches": 156
+      },
+      "working_directory": "${NVARCHSIM_SOURCE_ROOT}",
+      "command": [
+        "${NVARCHSIM_PYTHON}",
+        "workloads/bert_base_forward.py"
+      ],
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": "0"
+      }
+    },
+    {
+      "id": "resnet20-cifar10-fp32-forward",
+      "scenario": "vision-inference",
+      "phase": "forward",
+      "family": "resnet20",
+      "source": {
+        "kind": "versioned-local-cuda-source",
+        "file": "workloads/resnet20_forward.cu",
+        "origin_project": "Tango",
+        "origin_commit": "59db69914bf5391b8f39b8b8463482794afe3956"
+      },
+      "runtime": {
+        "kind": "native-cuda",
+        "binary": "resnet20-sm89",
+        "cuda": "12.6.85",
+        "precision": "float32",
+        "compile_command": "nvcc -O3 -std=c++17 -arch=sm_89 workloads/resnet20_forward.cu -o resnet20-sm89"
+      },
+      "weights": {
+        "kind": "deterministic-generated-performance-fixture",
+        "pretrained": false,
+        "training": false,
+        "description": "Deterministic convolution, batch-norm, and classifier values generated from layer and index arithmetic; no classification-accuracy claim."
+      },
+      "architecture": {
+        "class": "CIFAR ResNet-20",
+        "definition": "6n + 2 with n=3",
+        "convolution_layers": 19,
+        "classifier_layers": 1,
+        "input_shape": [1, 3, 32, 32],
+        "output_classes": 10
+      },
+      "forward": {
+        "batch_size": 1,
+        "sequence_length": null,
+        "expected_launches": 49,
+        "expected_output": "predicted=8 checksum=0.0826993287"
+      },
+      "working_directory": "${NVARCHSIM_SOURCE_ROOT}",
+      "command": ["./resnet20-sm89"],
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": "0",
+        "trace_block_partition": "instruction"
+      }
+    }
+  ]
+}

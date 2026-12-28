@@ -1,0 +1,35 @@
+Fatbin ptx code:
+================
+arch = sm_89
+code version = [8,5]
+host = linux
+compile_size = 64bit
+compressed
+ptxasOptions =
+
+Fatbin elf code:
+================
+arch = sm_89
+code version = [1,7]
+host = linux
+compile_size = 64bit
+
+	code for sm_89
+		Function : l1_mapping_prime_probe
+		/*0000*/                   LDG.E.STRONG.SM R2, [R4.64] ;
+		/*0010*/                   LDG.E.STRONG.GPU R6, [R8.64] ;
+		/*0020*/                   LDG.E.STRONG.SM R2, [R6.64] ;
+		/*0030*/                   LDG.E.STRONG.SM R2, [R4.64] ;
+		/*0040*/                   ISETP.NE.U32.AND P1, PT, R2, RZ, PT ;
+		/*0050*/              @!P1 BRA 0x80 ;
+		/*0060*/                   NANOSLEEP 0x1 ;
+		/*0070*/                   NOP ;
+		/*0080*/                   CS2R R10, SR_CLOCKLO ;
+		/*0090*/                   LDG.E.STRONG.SM R2, [R4.64] ;
+		/*00a0*/                   ISETP.NE.U32.AND P0, PT, R2, RZ, PT ;
+		/*00b0*/              @!P0 BRA 0xe0 ;
+		/*00c0*/                   NANOSLEEP 0x1 ;
+		/*00d0*/                   NOP ;
+		/*00e0*/                   CS2R R12, SR_CLOCKLO ;
+		/*00f0*/                   CS2R R14, SRZ ;
+		/*0100*/                   BRA 0x20 ;

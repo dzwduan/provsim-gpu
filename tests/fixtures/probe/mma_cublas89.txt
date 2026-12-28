@@ -1,0 +1,7 @@
+total instructions: 1477384
+family totals: {'LDSM': 6150, 'QMMA': 11600}
+distinct mma-family opcode strings: 4
+        6150  LDSM.16.M88.4
+        5104  QMMA.16832.F32.E4M3.E4M3
+        3248  QMMA.16832.F32.E5M2.E4M3
+        3248  QMMA.16832.F32.E4M3.E5M2

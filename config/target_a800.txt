@@ -1,0 +1,78 @@
+# NVIDIA A800-SXM4-80GB resource envelope for sm_80 performance runs.
+# Runtime values were queried on ssh a800, device 0, with CUDA 12.8.
+# This file does not claim a newly calibrated timing model.
+target.sku = a800
+target.sku.provenance = target-measured
+target.device_sku = a800
+target.device_sku.provenance = target-measured
+target.trace_arch = sm_80
+target.trace_arch.provenance = target-measured
+target.timing_model = a800_sm80_functional_v1
+target.timing_model.provenance = assumed
+target.fidelity_tier = bringup
+target.fidelity_tier.provenance = assumed
+target.compute_capability = 80
+target.compute_capability.provenance = target-measured
+target.sm_count = 108
+target.sm_count.provenance = target-measured
+
+# The current placement model represents the 108 SMs as 54 two-SM TPCs. The
+# fresh SM80 CTA matrix observed no first-wave run above two CTAs in any
+# declared point or repetition (capacity one naturally uses one); complete CTA
+# order remains variable.
+target.sms_per_tpc = 2
+target.sms_per_tpc.provenance = assumed
+target.cta_placement.kind = cwd_feedback
+target.cta_placement.raster_bundle_max = 2
+target.cta_placement.raster_bundle_max.provenance = target-measured
+
+target.warp_size = 32
+target.warp_size.provenance = target-measured
+target.max_threads_per_block = 1024
+target.max_threads_per_block.provenance = target-measured
+target.max_threads_per_sm = 2048
+target.max_threads_per_sm.provenance = target-measured
+target.max_warps_per_sm = 64
+target.max_warps_per_sm.provenance = target-measured
+target.max_ctas_per_sm = 32
+target.max_ctas_per_sm.provenance = target-measured
+target.registers_per_sm = 65536
+target.registers_per_sm.provenance = target-measured
+target.shared_memory_per_sm_bytes = 167936
+target.shared_memory_per_sm_bytes.provenance = target-measured
+target.shared_memory_per_block_optin_bytes = 166912
+target.shared_memory_per_block_optin_bytes.provenance = target-measured
+target.reserved_shared_memory_per_block_bytes = 1024
+target.reserved_shared_memory_per_block_bytes.provenance = target-measured
+
+# CUDA 12.8 cuda_occupancy.h, compute major 8.
+target.register_subpartitions = 4
+target.register_subpartitions.provenance = paper-quoted
+target.register_allocation_granularity = 256
+target.register_allocation_granularity.provenance = paper-quoted
+target.shared_allocation_granularity = 128
+target.shared_allocation_granularity.provenance = paper-quoted
+
+# CUDA 12.8 cuda_occupancy.h exposes these sm_80 carveout modes.
+target.shared_carveout.0.bytes = 8192
+target.shared_carveout.0.bytes.provenance = paper-quoted
+target.shared_carveout.1.bytes = 16384
+target.shared_carveout.1.bytes.provenance = paper-quoted
+target.shared_carveout.2.bytes = 32768
+target.shared_carveout.2.bytes.provenance = paper-quoted
+target.shared_carveout.3.bytes = 65536
+target.shared_carveout.3.bytes.provenance = paper-quoted
+target.shared_carveout.4.bytes = 102400
+target.shared_carveout.4.bytes.provenance = paper-quoted
+target.shared_carveout.5.bytes = 135168
+target.shared_carveout.5.bytes.provenance = paper-quoted
+target.shared_carveout.6.bytes = 167936
+target.shared_carveout.6.bytes.provenance = paper-quoted
+
+# No A800 launch-activation measurement was collected for this campaign.
+target.kernel_activation_cycles = 1
+target.kernel_activation_cycles.provenance = assumed
+
+# The translation evidence is selected by config/run_sm80_translation.txt.
+# Ordinary SM80 smoke runs keep fixed-latency memory and therefore do not claim
+# to model an unobserved translation state.

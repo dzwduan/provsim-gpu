@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "https://github.com/accel-sim/gpu-app-collection.git",
+    "commit": "1d6922b811d98d4e5907d041edf647cd9d94ce5c"
+  },
+  "definitions": {
+    "repository": "https://github.com/accel-sim/accel-sim-framework.git",
+    "commit": "e6dae74fbd8d4e479ca9e65c94dc4fe92baa99ea",
+    "path": "util/job_launching/apps/define-all-apps.yml"
+  },
+  "data_source": {
+    "url": "https://engineering.purdue.edu/tgrogers/gpgpu-sim/benchmark_data/all.gpgpu-sim-app-data.tgz"
+  },
+  "target": {
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "compute_capability": "8.9",
+    "sm_count": 128,
+    "device": 0
+  },
+  "model_target": {
+    "sku": "rtx4090",
+    "compute_capability": 89,
+    "sm_count": 128
+  },
+  "workloads": [
+    {
+      "id": "rodinia-bfs",
+      "scenario": "graph-analytics",
+      "suite": "rodinia_2.0-ft",
+      "variant": "cuda",
+      "executable": "bfs-rodinia-2.0-ft",
+      "data_subdir": "cuda/rodinia/2.0-ft/bfs-rodinia-2.0-ft",
+      "inputs": ["data/graph4096.txt", "data/graph4096-result.txt"],
+      "args": ["./data/graph4096.txt", "./data/graph4096-result.txt"]
+    },
+    {
+      "id": "rodinia-hotspot",
+      "scenario": "stencil",
+      "suite": "rodinia_2.0-ft",
+      "variant": "cuda",
+      "executable": "hotspot-rodinia-2.0-ft",
+      "data_subdir": "cuda/rodinia/2.0-ft/hotspot-rodinia-2.0-ft",
+      "inputs": ["data/temp.dat", "data/power.dat", "data/result_30_6_40.txt"],
+      "args": ["30", "6", "40", "./data/result_30_6_40.txt"]
+    },
+    {
+      "id": "rodinia-lud",
+      "scenario": "dense-linear-algebra",
+      "suite": "rodinia_2.0-ft",
+      "variant": "cuda",
+      "executable": "lud-rodinia-2.0-ft",
+      "data_subdir": "cuda/rodinia/2.0-ft/lud-rodinia-2.0-ft",
+      "inputs": ["data/64.dat"],
+      "args": ["-v", "-b", "-i", "./data/64.dat"]
+    },
+    {
+      "id": "rodinia-nw",
+      "scenario": "dynamic-programming",
+      "suite": "rodinia_2.0-ft",
+      "variant": "cuda",
+      "executable": "nw-rodinia-2.0-ft",
+      "data_subdir": "cuda/rodinia/2.0-ft/nw-rodinia-2.0-ft",
+      "inputs": ["data/result_128_10.txt"],
+      "args": ["128", "10", "./data/result_128_10.txt"]
+    },
+    {
+      "id": "rodinia-pathfinder",
+      "scenario": "dynamic-programming",
+      "suite": "rodinia_2.0-ft",
+      "variant": "cuda",
+      "executable": "pathfinder-rodinia-2.0-ft",
+      "data_subdir": "cuda/rodinia/2.0-ft/pathfinder-rodinia-2.0-ft",
+      "inputs": ["data/result_1000_20_5.txt"],
+      "args": ["1000", "20", "5", "./data/result_1000_20_5.txt"]
+    },
+    {
+      "id": "parboil-sgemm",
+      "scenario": "dense-linear-algebra",
+      "suite": "parboil",
+      "variant": "cuda",
+      "known_gap": "RTX 4090 models bounded first-wave CTA runs and completion-feedback later waves; the exact hardware tie-break remains unresolved",
+      "executable": "parboil-sgemm",
+      "data_subdir": "parboil/parboil-sgemm",
+      "inputs": [
+        "data/medium/input/matrix1.txt",
+        "data/medium/input/matrix2t.txt"
+      ],
+      "args": [
+        "-i",
+        "./data/medium/input/matrix1.txt,./data/medium/input/matrix2t.txt,./data/medium/input/matrix2t.txt",
+        "-o",
+        "matrix3.txt"
+      ]
+    },
+    {
+      "id": "parboil-spmv",
+      "scenario": "sparse-linear-algebra",
+      "suite": "parboil",
+      "variant": "cuda_base",
+      "known_gap": "RTX 4090 models bounded first-wave CTA runs and completion-feedback later waves; the exact hardware tie-break remains unresolved",
+      "executable": "parboil-spmv",
+      "data_subdir": "parboil/parboil-spmv",
+      "inputs": [
+        "data/large/input/Dubcova3.mtx.bin",
+        "data/large/input/vector.bin"
+      ],
+      "args": [
+        "-i",
+        "./data/large/input/Dubcova3.mtx.bin,./data/large/input/vector.bin",
+        "-o",
+        "Dubcova3.mtx.out"
+      ]
+    },
+    {
+      "id": "parboil-stencil",
+      "scenario": "stencil",
+      "suite": "parboil",
+      "variant": "cuda",
+      "known_gap": "RTX 4090 models bounded first-wave CTA runs and completion-feedback later waves; the exact hardware tie-break remains unresolved",
+      "executable": "parboil-stencil",
+      "data_subdir": "parboil/parboil-stencil",
+      "inputs": ["data/small/input/128x128x32.bin"],
+      "args": [
+        "-i",
+        "./data/small/input/128x128x32.bin",
+        "-o",
+        "128x128x32.out",
+        "--",
+        "128",
+        "128",
+        "32",
+        "100"
+      ]
+    }
+  ]
+}

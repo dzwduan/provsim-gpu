@@ -1,0 +1,41 @@
+instruction                                                stall yld  wb  rb  wmask reuse
+UIADD3 UR7, UR5, -0x8000, URZ                                  1   1   7   7 000000     0
+LEA R206, P5, R198, R158.reuse, 0x1                            1   1   7   7 000000     2
+HMMA.16816.F32 R8, R100.reuse, R106, R8                        1   1   7   7 000000     1
+LDSM.16.MT88.4 R132, [R3+UR4+0xb000]                           1   1   1   7 000000     0
+UIADD3 UR6, UR4, -0x8000, URZ                                  1   1   7   7 000000     0
+ISETP.GE.AND P4, PT, R169, 0x4, PT                             1   1   7   7 000000     0
+UISETP.GT.AND UP1, UPT, UR13, 0x7fff, UPT                      1   1   7   7 000000     0
+LEA.HI.X R209, R200, R159.reuse, R168, 0x1, P0                 1   1   7   7 000000     2
+@!UP3 UIADD3 UR7, UR5, 0x2000, URZ                             1   1   7   7 000000     0
+LEA.HI.X R207, R198, R159.reuse, R170, 0x1, P5                 1   1   7   7 000000     2
+HMMA.16816.F32 R12, R100.reuse, R108, R12                      1   1   7   7 000000     1
+LDSM.16.MT88.4 R136, [R0+UR4+0xb000]                           1   1   1   7 000000     0
+@!UP2 UIADD3 UR6, UR4, 0x2000, URZ                             2   1   7   7 000000     0
+IADD3 R171, R183, UR13, RZ                                     1   1   7   7 000000     0
+UISETP.GT.AND UP0, UPT, UR12, 0x7fff, UPT                      1   1   7   7 000000     0
+SEL R184, R184, RZ, P4                                         1   1   7   7 000000     0
+UIADD3 UR11, UR13, -0x8000, URZ                                1   1   7   7 000000     0
+HMMA.16816.F32 R16, R100.reuse, R110, R16                      1   1   7   7 000000     1
+LDSM.16.MT88.4 R140, [R3+UR4+0xb080]                           1   1   1   7 000000     0
+UIADD3 UR10, UR12, -0x8000, URZ                                1   1   7   7 000000     0
+R2P PR, R184, 0xf                                              1   1   7   7 000000     0
+@!UP1 UIADD3 UR11, UR13, 0x2000, URZ                           1   1   7   7 000000     0
+LEA R204, P5, R196.reuse, R158.reuse, 0x1                      2   1   7   7 000000     3
+SEL R173, R173, RZ, P4                                         1   1   7   7 000000     0
+HMMA.16816.F32 R20, R100.reuse, R112, R20                      1   1   7   7 000000     1
+LDSM.16.MT88.4 R144, [R0+UR4+0xb080]                           1   1   1   7 000000     0
+@!UP0 UIADD3 UR10, UR12, 0x2000, URZ                           2   1   7   7 000000     0
+LEA.HI.X R205, R196, R159.reuse, R172, 0x1, P5                 1   1   7   7 000000     2
+UMOV UR13, UR11                                                1   1   7   7 000000     0
+LEA R202, P5, R194.reuse, R158, 0x1                            1   1   7   7 000000     1
+UMOV UR4, UR6                                                  1   1   7   7 000000     0
+HMMA.16816.F32 R24, R100.reuse, R114, R24                      1   1   7   7 000000     1
+LDSM.16.MT88.4 R148, [R2+UR5+0x1000]                           3   1   1   7 000000     0
+LEA.HI.X R203, R194, R159, R174, 0x1, P5                       4   1   7   7 000000     0
+HMMA.16816.F32 R28, R100.reuse, R116, R28                      1   1   7   7 000000     1
+LDSM.16.MT88.4 R152, [R156+UR5+0x1080]                         2   1   1   7 000000     0
+UMOV UR5, UR7                                                  5   1   7   7 000000     0
+HMMA.16816.F32 R32, R100, R118, R32                            1   1   7   7 000000     0
+LDGSTS.E.BYPASS.LTC128B.128 [R171], [R208.64], P0              7   1   7   2 000000     0
+HMMA.16816.F32 R36, R120.reuse, R104, R36                      1   1   7   7 001000     1

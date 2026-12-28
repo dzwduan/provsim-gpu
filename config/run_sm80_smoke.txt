@@ -1,0 +1,15 @@
+# Functional sm_80 replay selection for performance measurements.
+# Architecture accuracy is not claimed by this run configuration.
+sm.icache.stream_buffer.entries = 8
+sm.icache.stream_buffer.entries.provenance = paper-quoted
+sm.rf.read_ports_per_bank = 1
+sm.rf.read_ports_per_bank.provenance = assumed
+sm.arbiter.kind = cggty
+sm.dependence.kind = control_bits
+sm.register_file.kind = banked
+sm.divergence.kind = traced
+sm.spinloop.kind = operand_driven
+memory.kind = fixed_latency
+sm_environment.kind = single_client
+memory.a1.hash = line_aligned_allocation
+target.translation.kind = ideal

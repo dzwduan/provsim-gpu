@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "fit_passes": [64, 128],
+  "heldout_passes": 192,
+  "repetitions": 15,
+  "target_sites_per_pass": 8,
+  "heldout_tolerance_cycles": 4,
+  "slope_spread_limit_cycles_per_op": 0.02,
+  "latency_integer_tolerance_cycles_per_op": 0.02,
+  "prediction_source": "current assumed generic uniform fallback; fixed before hardware collection",
+  "forms": [
+    {
+      "name": "s2ur",
+      "base_opcode": 80,
+      "sass_base": "S2UR",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 80 only"
+    },
+    {
+      "name": "uimad",
+      "base_opcode": 91,
+      "sass_base": "UIMAD",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 91 only"
+    },
+    {
+      "name": "uisetp",
+      "base_opcode": 92,
+      "sass_base": "UISETP",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 92 only"
+    },
+    {
+      "name": "ulea",
+      "base_opcode": 94,
+      "sass_base": "ULEA",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 94 only"
+    },
+    {
+      "name": "ulop3",
+      "base_opcode": 95,
+      "sass_base": "ULOP3",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 95 only"
+    },
+    {
+      "name": "umov",
+      "base_opcode": 96,
+      "sass_base": "UMOV",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 96 only"
+    },
+    {
+      "name": "usel",
+      "base_opcode": 100,
+      "sass_base": "USEL",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 100 only"
+    },
+    {
+      "name": "ushf",
+      "base_opcode": 101,
+      "sass_base": "USHF",
+      "predicted_latency_cycles": 4,
+      "predicted_interval_cycles": 1,
+      "scope": "base opcode 101 only"
+    }
+  ]
+}

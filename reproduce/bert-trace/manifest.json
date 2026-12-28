@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "workload": {
+    "model": "BertModel(BertConfig())",
+    "parameters": 109482240,
+    "batch_size": 1,
+    "sequence_length": 128,
+    "precision": "float32",
+    "seed": 20260827,
+    "expected_launches": 156
+  },
+  "trace": {
+    "target": "sm_89",
+    "container_schema": 4,
+    "writer_config": "config/trace_v2_stage5.txt"
+  },
+  "environment": {
+    "platform": "linux-x86_64",
+    "python": "3.10",
+    "torch": "2.13.0+cu126",
+    "transformers": "5.15.1",
+    "cuda_compiler": "12.6.85",
+    "nvbit": "1.8",
+    "compute_capability": "8.9"
+  }
+}

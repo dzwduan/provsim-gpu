@@ -1,0 +1,93 @@
+# What an asynchronous copy costs the warp that issues it, spec-05 section 5.
+#
+# LDGSTS has no register destination, so its completion is not a register-file
+# event and the issuing warp is not held by a scoreboard waiting for it. The two
+# points are the two numbers that follow from that:
+#
+#     point       what the interval contains           expected
+#     latency     one copy, committed and waited on     39
+#     interval    eight copies per pass, three groups    4
+#                 left outstanding
+#
+# The 39 is memory.latency.global.async_copy.32.regular.raw [ampere-measured] and
+# the 4 is the sub-core's acceptance period, which two other rows of this set
+# read on the same hosts: shared_bank_conflict measures 4.299 on a800 and 4.330
+# on 4090d for one conflict-free shared load, and coalescing measures 5.206 and
+# 5.851 for one line-sized global load, of which about a cycle is that row's own
+# loop residue.
+#
+# What the pair establishes is the asynchrony itself. A copy whose cost to the
+# issuing warp were its latency would read 39 at both points, and the second
+# point would be impossible for any access that returned to a register: 32 copies
+# in flight with no register destination is the property, and the interval is
+# where it becomes a number.
+#
+# The wait in the interval pass leaves three groups outstanding. wait_group 0
+# would put the latency back into the interval and no wait at all would let the
+# copies accumulate until the pending request table, rather than the sub-core,
+# decided the rate. Three is inside the eight groups the counter tracks, so this
+# row does not rest on the depth microbench/rows/async_group measures.
+#
+# The copy is 4 bytes a lane, one 128-byte line for the warp, which is the .32
+# row of the latency table. The 1 KB source is re-read every pass and is an L1
+# hit after the first, which is what the table's regular rows are.
+#
+# What the two points read. On 4090d 56.754 and 8.627; on a800 49.505 and 8.501.
+# Both disagree with what was declared and they disagree in different directions,
+# so they are reported separately.
+#
+# The latency point is 17.75 above the 39 the file carried. It is not this row
+# that settles the figure -- microbench/rows/async_group fits the latency from
+# four pipeline depths without the serialising sequence in the interval -- but
+# the two agree: the fit gives 53.0 on 4090d and 46.0 on a800, and this row's
+# serialised sequence reads that plus 3.75 and 3.5, which is its own three
+# instructions. config/memory_latency.txt now carries 53 [ada-measured] for all
+# three granularities.
+#
+# The interval point is twice what was declared, and that is the row's own
+# finding. Eight copies a pass with up to thirty-two outstanding is far past what
+# a 53-cycle latency can hold at this rate, so 8.5 is an acceptance period and
+# not a latency: the sub-core takes one line-sized asynchronous copy every 8.5
+# cycles where microbench/rows/coalescing measures one line-sized global load
+# every 5.206. An LDGSTS makes two accesses -- it reads the global path and
+# writes the shared array -- and costs about what two accesses cost. The model
+# has no key for this: spec-04 section 9's issue-timing table prices a memory
+# instruction at one per four cycles whatever it is, and nothing in the shipped
+# configuration distinguishes an asynchronous copy's occupancy from a load's.
+# The measurement is reported and no number is invented for it.
+
+row.name = the cost of an asynchronous copy to the issuing warp
+row.entry = ldgsts
+row.mechanism = LDGSTS writes shared memory with no register destination, so it costs the issuing warp an acceptance slot rather than its latency, and the latency is observable only through a group wait
+row.spec = spec-05 section 5
+row.unit = cycles per asynchronous copy issued by one warp
+row.expected.kind = declared
+row.expected.source = memory.latency.global.async_copy.32.regular.raw for the latency point and the sub-core acceptance period microbench/rows/shared_bank_conflict measures on the same host for the interval point
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = ldgsts_latency, ldgsts_interval
+
+launch.point.ldgsts_latency.threads = 32
+launch.point.ldgsts_latency.label = one copy, committed and waited on immediately
+launch.point.ldgsts_latency.sm_80.instructions = 19
+launch.point.ldgsts_latency.sm_80.expected = 39
+launch.point.ldgsts_latency.sm_80.expected.provenance = ampere-measured
+launch.point.ldgsts_latency.sm_80.expected.bound = none
+launch.point.ldgsts_latency.sm_89.instructions = 19
+launch.point.ldgsts_latency.sm_89.expected = 39
+launch.point.ldgsts_latency.sm_89.expected.provenance = ampere-measured
+launch.point.ldgsts_latency.sm_89.expected.bound = none
+
+launch.point.ldgsts_interval.threads = 32
+launch.point.ldgsts_interval.label = eight copies a pass with three groups outstanding
+launch.point.ldgsts_interval.sm_80.instructions = 17
+launch.point.ldgsts_interval.sm_80.expected = 4
+launch.point.ldgsts_interval.sm_80.expected.provenance = ampere-measured
+launch.point.ldgsts_interval.sm_80.expected.bound = none
+launch.point.ldgsts_interval.sm_89.instructions = 17
+launch.point.ldgsts_interval.sm_89.expected = 4
+launch.point.ldgsts_interval.sm_89.expected.provenance = ada-measured
+launch.point.ldgsts_interval.sm_89.expected.bound = none

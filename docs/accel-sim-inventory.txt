@@ -1,0 +1,24 @@
+# Historical Accel-Sim checkout. Local untracked file names omitted.
+observed-on: 4090
+observed-at: 2026-08-26T14:18:55Z
+checkout-path: $HOME/accel-sim
+repository-directory: $HOME/accel-sim/.git
+revision: 3016c658f810bdae9a14bf4534ee99e9945eedae
+branch: dev
+dirty-state: modified
+simulator-binary: gpu-simulator/bin/release/accel-sim.out
+binary-present: no
+# sibling: <path> <revision> <branch>, one line per worktree git registers
+# beside the checkout. Membership is git's answer, not a naming convention,
+# and every entry names a real revision; there is no placeholder for one
+# that could not be read, because such a reading fails the whole inventory.
+registered-worktree-count: 2
+sibling-worktree-count: 0
+nested-worktree-count: 0
+other-worktree-count: 1
+# The four counts are the whole of what git registered: the siblings above,
+# the worktrees inside the checkout, the ones elsewhere on the machine, and
+# the checkout itself. The nested ones are counted and not listed because
+# they are the working state of unrelated work and turn over faster than
+# this file can track, but several contain their own built simulator, so
+# their number is what makes the binary line above unambiguous.

@@ -1,0 +1,14 @@
+# Build and test result written by scripts/build-and-test.sh.
+machine-role: remote-gpu-host
+test-lane: hardware-sm89
+host-identity: ada-01.example
+operating-system: Linux 5.15.0-190-generic x86_64
+compiler-identity: GNU
+compiler-version: 11.4.0
+compiler-path: /usr/bin/c++
+cmake-version: 3.22.1
+build-type: Release
+recorded-at: 2026-08-24T09:19:06Z
+configure-status: 0
+build-status: 0
+test-status: 0

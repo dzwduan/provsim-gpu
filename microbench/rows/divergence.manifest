@@ -1,0 +1,84 @@
+# Divergence, spec-04 section 10.
+#
+# The expected value of each point is 4 * ways. The FMA pipe latency is 4, which
+# the ALU latency row measures at 4.141 on 4090d and 4.141 on a800 and which
+# config/sm_core.txt now holds as ada-measured; a warp split W ways executes W
+# paths one after another; and the operation count is the path length, which is
+# what one lane executed. A lane therefore waits for the W-1 paths it is not on.
+#
+#     point    ways   path length   warp instructions   expected
+#     way01     1      64            64                  4
+#     way02     2      32            64                  8
+#     way04     4      16            64                 16
+#     way08     8       8            64                 32
+#
+# Every point issues 64 FFMA per pass, so the four differ in nothing but how the
+# lanes are distributed over the paths. way01 is the control and is the same
+# chain the ALU latency row measures, which is what makes a way01 far from 4 an
+# instrument fault rather than a divergence result.
+#
+# The instruction count is the check that matters here. Eight paths holding the
+# same opcode on the same accumulator are what a tail-merging compiler collapses,
+# and a collapsed way08 would issue 8 FFMA per pass instead of 64 and would read
+# 4 instead of 32 -- a number that looks like divergence costing nothing. Each
+# path carries its own multiplier register to keep the paths distinct, and the
+# count recorded per architecture is what fails the run if a later toolkit merges
+# them anyway.
+
+row.name = divergence
+row.entry = divergence
+row.mechanism = a warp is one instruction stream, so lanes that take different paths execute those paths one after another and every lane pays for the paths it is not on
+row.spec = spec-04 section 10
+row.unit = cycles per FFMA executed by one lane of a divergent warp
+row.expected.kind = declared
+row.expected.source = spec-04 section 10 for the serialisation of the paths, config/sm_core.txt sm.pipe.fma.latency for the 4 cycles one dependent FFMA costs
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = divergence_way01, divergence_way02, divergence_way04, divergence_way08
+
+launch.point.divergence_way01.threads = 32
+launch.point.divergence_way01.label = one path, the whole warp
+launch.point.divergence_way01.sm_80.instructions = 37
+launch.point.divergence_way01.sm_80.expected = 4
+launch.point.divergence_way01.sm_80.expected.provenance = ampere-measured
+launch.point.divergence_way01.sm_80.expected.bound = none
+launch.point.divergence_way01.sm_89.instructions = 37
+launch.point.divergence_way01.sm_89.expected = 4
+launch.point.divergence_way01.sm_89.expected.provenance = ada-measured
+launch.point.divergence_way01.sm_89.expected.bound = none
+
+launch.point.divergence_way02.threads = 32
+launch.point.divergence_way02.label = two paths, 16 lanes each
+launch.point.divergence_way02.sm_80.instructions = 72
+launch.point.divergence_way02.sm_80.expected = 8
+launch.point.divergence_way02.sm_80.expected.provenance = ampere-measured
+launch.point.divergence_way02.sm_80.expected.bound = none
+launch.point.divergence_way02.sm_89.instructions = 72
+launch.point.divergence_way02.sm_89.expected = 8
+launch.point.divergence_way02.sm_89.expected.provenance = ada-measured
+launch.point.divergence_way02.sm_89.expected.bound = none
+
+launch.point.divergence_way04.threads = 32
+launch.point.divergence_way04.label = four paths, 8 lanes each
+launch.point.divergence_way04.sm_80.instructions = 139
+launch.point.divergence_way04.sm_80.expected = 16
+launch.point.divergence_way04.sm_80.expected.provenance = ampere-measured
+launch.point.divergence_way04.sm_80.expected.bound = none
+launch.point.divergence_way04.sm_89.instructions = 139
+launch.point.divergence_way04.sm_89.expected = 16
+launch.point.divergence_way04.sm_89.expected.provenance = ada-measured
+launch.point.divergence_way04.sm_89.expected.bound = none
+
+launch.point.divergence_way08.threads = 32
+launch.point.divergence_way08.label = eight paths, 4 lanes each
+launch.point.divergence_way08.sm_80.instructions = 288
+launch.point.divergence_way08.sm_80.expected = 32
+launch.point.divergence_way08.sm_80.expected.provenance = ampere-measured
+launch.point.divergence_way08.sm_80.expected.bound = none
+launch.point.divergence_way08.sm_89.instructions = 288
+launch.point.divergence_way08.sm_89.expected = 32
+launch.point.divergence_way08.sm_89.expected.provenance = ada-measured
+launch.point.divergence_way08.sm_89.expected.bound = none

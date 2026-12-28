@@ -1,0 +1,13 @@
+total instructions: 5946792
+family totals: {'LDSM': 41704, 'HMMA': 148968, 'IMMA': 4864}
+distinct mma-family opcode strings: 10
+       34792  HMMA.16816.F32
+       32768  HMMA.16816.F32.BF16
+       27648  HMMA.1688.F32
+       24064  HMMA.1688.F32.BF16
+       21349  LDSM.16.M88.4
+       20355  LDSM.16.MT88.4
+       16384  HMMA.16816.F16
+       13312  HMMA.1688.F16
+        4096  IMMA.8816.S8.S8.SAT
+         768  IMMA.16832.S8.S8.SAT

@@ -1,0 +1,21 @@
+# Build and test result written by scripts/build-and-test.sh.
+machine-role: fixed-performance-host
+test-lane: pgo-use
+host-identity: ada-02.example
+operating-system: Linux 5.15.0-190-generic x86_64
+compiler-identity: GNU
+compiler-version: 11.4.0
+compiler-path: /usr/bin/c++
+cmake-version: 3.22.1
+build-type: Release
+host-ipo: ON
+host-native: ON
+host-native-option: -march=native
+host-pgo-mode: use
+host-pgo-directory: $HOME/nvarchsim-cwd-feedback-pgo-final/build/pgo-data
+host-pgo-options: -fprofile-use=$HOME/nvarchsim-cwd-feedback-pgo-final/build/pgo-data -fprofile-correction -fprofile-partial-training -Wno-missing-profile
+host-pgo-profile-files: 120
+recorded-at: 2026-08-26T07:23:58Z
+configure-status: 0
+build-status: 0
+test-status: 0

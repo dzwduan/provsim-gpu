@@ -1,0 +1,112 @@
+# The capacity of the two constant caches, spec-05 section 7.
+#
+# A cyclic sweep of a working set over the immediate constant path, read against
+# the two capacities and the two miss penalties config/memory_structure.txt
+# declares:
+#
+#     point      lines   bytes   expected   the term that decides it
+#     inside      16     1 KB      4        inside l0_lines = 32
+#     edge24      24    1.5 KB     4        still inside it
+#     edge32      32     2 KB      4        exactly it
+#     between     96     6 KB     83        4 + l0_miss_penalty_cycles = 79
+#     outside    256    16 KB    204        4 + l1_miss_penalty_cycles = 200
+#
+# This row supplied the original 32-to-96-line L0 bracket and the 256-line floor
+# for L1. The focused constant_l0_capacity_probe subsequently located the first
+# eviction at 33 lines; the between and outside expectations remain assumed
+# because their configured penalties are not what this capacity row measures.
+#
+# The inside point is the control and its expectation is the ALU latency of 4
+# that the alu_latency row measures on both parts. If it does not read about 4,
+# the row is measuring the loop or the instruction supply rather than the cache,
+# and neither of the other two points means anything.
+#
+# What the five points read. On 4090d 4.305, 4.421, 4.538, 68.710 and 68.687;
+# on a800 4.285, 4.393, 4.500, 64.501 and 64.467. Three consequences, all of
+# them for numbers config/memory_structure.txt had declared:
+#
+#   the miss penalty is 64 on the target part and 60 on the Ampere host, not
+#   the 79 the paper measured; the file now carries the 64
+#
+#   2 KB of constant working set is resident on both parts and 6 KB is not; this
+#   bracket is refined to the measured 32-line boundary by the focused probe
+#
+#   nothing steps between 6 KB and 16 KB, so the level behind the L0 is at
+#   least 16 KB and not the 8 KB l1_lines declared; the file now carries 256
+#   lines as a floor, and the 200-cycle penalty behind it has still never been
+#   observed because no set this instrument can build misses that level
+#
+# The sweep visits every line of the set once per pass in address order, so a
+# set past capacity produces repeatable evictions. The exact miss fraction
+# depends on replacement and does not independently identify a miss latency.
+# This row says which side of each declared size the part is on; the focused
+# probe supplies the adjacent 32/33-line boundary.
+
+row.name = the capacity of the two constant caches
+row.entry = constant_set
+row.mechanism = a constant reference costs the referencing instruction's latency when the line is in the L0 the immediate path reads, one miss penalty when it is only in the L1 constant cache, and both penalties when it is in neither
+row.spec = spec-05 section 7
+row.unit = cycles per immediate constant reference by one warp
+row.expected.kind = declared
+row.expected.source = memory.constant.l0_lines, l1_lines, l0_miss_penalty_cycles and l1_miss_penalty_cycles, plus the measured ALU latency of 4 for the instruction that carries the reference
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = constant_set_inside, constant_set_edge24, constant_set_edge32, constant_set_between, constant_set_outside
+
+launch.point.constant_set_inside.threads = 32
+launch.point.constant_set_inside.label = 16 lines, inside the declared L0
+launch.point.constant_set_inside.sm_80.instructions = 100
+launch.point.constant_set_inside.sm_80.expected = 4
+launch.point.constant_set_inside.sm_80.expected.provenance = ampere-measured
+launch.point.constant_set_inside.sm_80.expected.bound = none
+launch.point.constant_set_inside.sm_89.instructions = 100
+launch.point.constant_set_inside.sm_89.expected = 4
+launch.point.constant_set_inside.sm_89.expected.provenance = ada-measured
+launch.point.constant_set_inside.sm_89.expected.bound = none
+
+launch.point.constant_set_edge24.threads = 32
+launch.point.constant_set_edge24.label = 24 lines, still inside the declared L0
+launch.point.constant_set_edge24.sm_80.instructions = 100
+launch.point.constant_set_edge24.sm_80.expected = 4
+launch.point.constant_set_edge24.sm_80.expected.provenance = ampere-measured
+launch.point.constant_set_edge24.sm_80.expected.bound = none
+launch.point.constant_set_edge24.sm_89.instructions = 100
+launch.point.constant_set_edge24.sm_89.expected = 4
+launch.point.constant_set_edge24.sm_89.expected.provenance = ada-measured
+launch.point.constant_set_edge24.sm_89.expected.bound = none
+
+launch.point.constant_set_edge32.threads = 32
+launch.point.constant_set_edge32.label = 32 lines, exactly the declared L0
+launch.point.constant_set_edge32.sm_80.instructions = 100
+launch.point.constant_set_edge32.sm_80.expected = 4
+launch.point.constant_set_edge32.sm_80.expected.provenance = ampere-measured
+launch.point.constant_set_edge32.sm_80.expected.bound = none
+launch.point.constant_set_edge32.sm_89.instructions = 100
+launch.point.constant_set_edge32.sm_89.expected = 4
+launch.point.constant_set_edge32.sm_89.expected.provenance = ada-measured
+launch.point.constant_set_edge32.sm_89.expected.bound = none
+
+launch.point.constant_set_between.threads = 32
+launch.point.constant_set_between.label = 96 lines, past the declared L0 and inside the declared L1
+launch.point.constant_set_between.sm_80.instructions = 100
+launch.point.constant_set_between.sm_80.expected = 83
+launch.point.constant_set_between.sm_80.expected.provenance = assumed
+launch.point.constant_set_between.sm_80.expected.bound = none
+launch.point.constant_set_between.sm_89.instructions = 100
+launch.point.constant_set_between.sm_89.expected = 83
+launch.point.constant_set_between.sm_89.expected.provenance = assumed
+launch.point.constant_set_between.sm_89.expected.bound = none
+
+launch.point.constant_set_outside.threads = 32
+launch.point.constant_set_outside.label = 256 lines, past both declared capacities
+launch.point.constant_set_outside.sm_80.instructions = 261
+launch.point.constant_set_outside.sm_80.expected = 204
+launch.point.constant_set_outside.sm_80.expected.provenance = assumed
+launch.point.constant_set_outside.sm_80.expected.bound = none
+launch.point.constant_set_outside.sm_89.instructions = 261
+launch.point.constant_set_outside.sm_89.expected = 204
+launch.point.constant_set_outside.sm_89.expected.provenance = assumed
+launch.point.constant_set_outside.sm_89.expected.bound = none

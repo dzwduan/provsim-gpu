@@ -1,0 +1,17 @@
+# Functional sm_80 replay selection for long-running spinloop traces.
+# This mode reuses the observed iteration count instead of deriving polling
+# progress from operand timing; it is a throughput lane, not an SM80 accuracy
+# claim.
+sm.icache.stream_buffer.entries = 8
+sm.icache.stream_buffer.entries.provenance = paper-quoted
+sm.rf.read_ports_per_bank = 1
+sm.rf.read_ports_per_bank.provenance = assumed
+sm.arbiter.kind = cggty
+sm.dependence.kind = control_bits
+sm.register_file.kind = banked
+sm.divergence.kind = traced
+sm.spinloop.kind = replay_traced_count
+memory.kind = fixed_latency
+sm_environment.kind = single_client
+memory.a1.hash = line_aligned_allocation
+target.translation.kind = ideal

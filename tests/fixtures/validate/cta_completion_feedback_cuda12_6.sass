@@ -1,0 +1,34 @@
+# Trimmed excerpt of a cuobjdump -sass listing, not the retained full listing.
+# It keeps exactly the instructions the campaign's structural and ordering gate
+# reads, so the gate itself can be tested on a host without a GPU. The retained
+# listing that gated the hardware evidence is stored with the campaign artifact.
+Fatbin elf code:
+================
+arch = sm_89
+
+	code for sm_89
+		Function : cta_completion_feedback_probe
+		/*0010*/ S2R R0, SR_TID.X ;
+		/*0020*/ IMAD.MOV.U32 R1, RZ, RZ, c[0x0][0x28] ;
+		/*0050*/ S2R R10, SR_CTAID.X ;
+		/*00d0*/ ATOMG.E.ADD.STRONG.GPU PT, R11, [R2.64], R11 ;
+		/*00e0*/ S2R R12, SR_VIRTUALSMID ;
+		/*0100*/ CS2R R8, SR_GLOBALTIMERLO ;
+		/*01d0*/ MEMBAR.SC.GPU ;
+		/*0240*/ @P2 RED.E.ADD.STRONG.GPU [R2.64+0x4], R7 ;
+		/*0260*/ BAR.SYNC.DEFER_BLOCKING 0x0 ;
+		/*0500*/ MEMBAR.SC.GPU ;
+		/*0530*/ CS2R R20, SR_GLOBALTIMERLO ;
+		/*0590*/ MEMBAR.SC.GPU ;
+		/*05d0*/ ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R18.64], R10 ;
+		/*0630*/ CS2R R20, SR_GLOBALTIMERLO ;
+		/*0680*/ MEMBAR.SC.GPU ;
+		/*0c30*/ ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R2.64+0xc], R7 ;
+		/*0e30*/ CS2R R6, SR_CLOCKLO ;
+		/*0e40*/ CS2R R8, SR_CLOCKLO ;
+		/*0e90*/ @!P0 BRA 0xe40 ;
+		/*0ef0*/ S2R R13, SR_VIRTUALSMID ;
+		/*0f10*/ CS2R R8, SR_GLOBALTIMERLO ;
+		/*0f80*/ @P0 ATOMG.E.ADD.STRONG.GPU PT, R17, [R2.64+0x8], R17 ;
+		/*1050*/ MEMBAR.SC.GPU ;
+		/*1090*/ BAR.SYNC.DEFER_BLOCKING 0x0 ;

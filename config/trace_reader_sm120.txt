@@ -1,0 +1,9 @@
+# Reader bounds for an sm_120 container. The geometry matches
+# trace_reader.txt; only the trusted target selection differs.
+trace.reader.max_function_count = 4096
+trace.reader.max_allocation_count = 65536
+trace.reader.max_instruction_rows = 1048576
+trace.reader.max_record_length = 4096
+trace.reader.max_addresses_per_record = 32
+trace.reader.max_total_records = 1000000000
+trace.reader.accepted_target_id = 2

@@ -1,0 +1,37 @@
+# Row 3 of the acceptance set: a regression against an already-measured value.
+#
+# docs/evidence/evidence-mma-measured.md section 2 records 8.05 cycles on sm_80
+# and section 3 records 32.02 on sm_89 for HMMA.16816.F32 at one warp, with a
+# spread over fifteen repetitions of at most 0.001 and 0.005 respectively. Those
+# spreads are the bounds below: they are what the source states about its own
+# value, measured with a different instrument on the same two machines.
+#
+# The tag differs per architecture because the value does. On the Ampere host
+# the number was taken on that host and is ampere-measured; on the correlation
+# target it was taken there and is ada-measured. One row-level tag would have to
+# be the weaker of the two on both.
+
+row.name = mma initiation interval
+row.entry = mma_interval
+row.mechanism = the interval at which one warp can place HMMA.16816.F32 into its sub-core's tensor pipe with no dependence between successive instructions
+row.spec = spec-06
+row.unit = cycles per MMA issued by one warp
+row.expected.kind = declared
+row.expected.source = docs/evidence/evidence-mma-measured.md sections 2 and 3, measured with probe/mmabench.cu
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = mma_interval_16816_f32_w1
+
+launch.point.mma_interval_16816_f32_w1.threads = 32
+launch.point.mma_interval_16816_f32_w1.label = HMMA.16816.F32 at 1 warp
+launch.point.mma_interval_16816_f32_w1.sm_80.instructions = 200
+launch.point.mma_interval_16816_f32_w1.sm_80.expected = 8.05
+launch.point.mma_interval_16816_f32_w1.sm_80.expected.provenance = ampere-measured
+launch.point.mma_interval_16816_f32_w1.sm_80.expected.bound = 0.001 spread over 15 repetitions
+launch.point.mma_interval_16816_f32_w1.sm_89.instructions = 199
+launch.point.mma_interval_16816_f32_w1.sm_89.expected = 32.02
+launch.point.mma_interval_16816_f32_w1.sm_89.expected.provenance = ada-measured
+launch.point.mma_interval_16816_f32_w1.sm_89.expected.bound = 0.005 spread over 15 repetitions

@@ -1,0 +1,110 @@
+# The asynchronous copy group counter, spec-05 section 5.
+#
+# include/model/sm_warp_slot.h gives every warp eight groups and makes them a
+# queue: LDGSTS joins the open group, LDGDEPBAR closes it, and DEPBAR.LE SB0, N
+# waits while more than N closed groups remain. A warp that commits one copy per
+# group and waits with operand N therefore holds N + 1 copies in flight, and the
+# steady-state cost of a copy is the latency divided by that number.
+#
+#     point    N   in flight   39 / (N + 1)   expected
+#     wait0    0       1           39.0          39
+#     wait1    1       2           19.5          20
+#     wait3    3       4            9.8          10
+#     wait7    7       8            4.9           8, a floor
+#
+# The 39 is memory.latency.global.async_copy.32.regular.raw [ampere-measured].
+# The wait7 point cannot divide any further: each copy carries three instructions
+# and one warp cannot issue them faster than the sub-core accepts them, which
+# microbench/rows/ldgsts measures at 4 cycles for the copy alone. Eight is that
+# floor, the point is quoted with it, and what the point establishes is the depth
+# rather than the cost -- a counter that tracked four groups would read the wait3
+# value there, and one that tracked a single group would read 39 at all four
+# points.
+#
+# Every point issues the same copies to the same addresses in the same order and
+# differs only in the operand of the wait, so the row varies the counter and
+# nothing else. What a copy costs is the row before this one; how many of them a
+# warp may have outstanding is this one.
+#
+# What the four points read, and what the row concludes.
+#
+#              N=0      N=1      N=3      N=7
+#     4090d    54.877   28.377   15.127   11.252
+#     a800     47.752   24.752   13.252   11.251
+#
+# Each host's four points fit overhead + latency / (N + 1) to three decimals,
+# with overhead 1.877 and latency 53.0 on 4090d and 1.752 and 46.0 on a800. The
+# fit is the row's first result and it is about the copy rather than the counter:
+# the latency the file carried was the paper's 39 and the target part's is 53.
+# config/memory_latency.txt now carries it, with the same figure written to all
+# three granularities because rule 4 of that file gives them one pair.
+#
+# The second result is the depth, and it is a lower bound rather than the number.
+# The N=7 point is the issue floor -- 11.25 on both hosts, three instructions a
+# copy -- and the fit reaches that floor before it reaches eight groups. On 4090d
+# a counter of four groups would read 15.13 there and one of five would read
+# 12.5, both above what was measured, while six, seven and eight all predict the
+# floor and cannot be told apart. On a800, with the shorter latency, the bound is
+# five. So the counter tracks at least six groups on the correlation target and
+# at least five on the Ampere host, kAsyncGroupCount = 8 is not contradicted, and
+# this instrument cannot say more: the floor arrives first, and it arrives first
+# because a copy needs its commit and its wait, which is what makes the row a
+# measurement of the counter in the first place.
+
+row.name = the asynchronous copy group counter
+row.entry = async_group
+row.mechanism = a warp tracks a bounded number of closed asynchronous copy groups and a wait releases when at most its operand remain, so the operand decides how many copies may be in flight and therefore what one copy costs
+row.spec = spec-05 section 5
+row.unit = cycles per asynchronous copy issued by one warp
+row.expected.kind = declared
+row.expected.source = memory.latency.global.async_copy.32.regular.raw divided by the copies the wait operand leaves in flight, floored at the deepest point by the issue rate microbench/rows/ldgsts measures
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = async_group_wait0, async_group_wait1, async_group_wait3, async_group_wait7
+
+launch.point.async_group_wait0.threads = 32
+launch.point.async_group_wait0.label = wait_group 0, one copy in flight
+launch.point.async_group_wait0.sm_80.instructions = 31
+launch.point.async_group_wait0.sm_80.expected = 39
+launch.point.async_group_wait0.sm_80.expected.provenance = ampere-measured
+launch.point.async_group_wait0.sm_80.expected.bound = none
+launch.point.async_group_wait0.sm_89.instructions = 31
+launch.point.async_group_wait0.sm_89.expected = 39
+launch.point.async_group_wait0.sm_89.expected.provenance = ampere-measured
+launch.point.async_group_wait0.sm_89.expected.bound = none
+
+launch.point.async_group_wait1.threads = 32
+launch.point.async_group_wait1.label = wait_group 1, two copies in flight
+launch.point.async_group_wait1.sm_80.instructions = 31
+launch.point.async_group_wait1.sm_80.expected = 20
+launch.point.async_group_wait1.sm_80.expected.provenance = ampere-measured
+launch.point.async_group_wait1.sm_80.expected.bound = none
+launch.point.async_group_wait1.sm_89.instructions = 31
+launch.point.async_group_wait1.sm_89.expected = 20
+launch.point.async_group_wait1.sm_89.expected.provenance = ampere-measured
+launch.point.async_group_wait1.sm_89.expected.bound = none
+
+launch.point.async_group_wait3.threads = 32
+launch.point.async_group_wait3.label = wait_group 3, four copies in flight
+launch.point.async_group_wait3.sm_80.instructions = 31
+launch.point.async_group_wait3.sm_80.expected = 10
+launch.point.async_group_wait3.sm_80.expected.provenance = ampere-measured
+launch.point.async_group_wait3.sm_80.expected.bound = none
+launch.point.async_group_wait3.sm_89.instructions = 31
+launch.point.async_group_wait3.sm_89.expected = 10
+launch.point.async_group_wait3.sm_89.expected.provenance = ampere-measured
+launch.point.async_group_wait3.sm_89.expected.bound = none
+
+launch.point.async_group_wait7.threads = 32
+launch.point.async_group_wait7.label = wait_group 7, eight copies in flight
+launch.point.async_group_wait7.sm_80.instructions = 31
+launch.point.async_group_wait7.sm_80.expected = 8
+launch.point.async_group_wait7.sm_80.expected.provenance = assumed
+launch.point.async_group_wait7.sm_80.expected.bound = a floor of three instructions a copy and not a division of the latency
+launch.point.async_group_wait7.sm_89.instructions = 31
+launch.point.async_group_wait7.sm_89.expected = 8
+launch.point.async_group_wait7.sm_89.expected.provenance = assumed
+launch.point.async_group_wait7.sm_89.expected.bound = a floor of three instructions a copy and not a division of the latency

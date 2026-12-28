@@ -1,0 +1,98 @@
+# The warp scheduler, spec-04 section 4.
+#
+# A sub-core issues at most one instruction per cycle and the eligible warps
+# share those slots, so what one warp of a dependent chain gets is
+#
+#     cycles per instruction = max(latency, warps per sub-core * occupancy)
+#
+# where occupancy is how long one instruction of the chain holds the sub-core:
+# the FMA pipe's acceptance interval, or the busiest register file bank of its
+# source operands where that is larger. spec-04 section 7 gives the file two
+# banks of one read port and puts a register in the bank of its index modulo two,
+# so an FFMA reading three distinct registers has two of them in one bank
+# whatever ptxas allocates - with two banks and three operands there is no
+# assignment that does not - and only the reuse structure removes a read, which a
+# dependent chain cannot use because its accumulator changes every instruction.
+# The body of all four points is the same 62 rows of FFMA R7, R5, R7, R6, two odd
+# registers and one even, so the occupancy is 2 on both parts:
+#
+#     threads   warps per sub-core   sm_80 (4.14, 2.08, 2)   sm_89 (4.14, 1.11, 2)
+#     128       1                    4                       4
+#     256       2                    4                       4
+#     512       4                    8                       8
+#     1024      8                    16                      16
+#
+# The three numbers in each column head are the FMA latency, the FMA interval and
+# the bank cost. On sm_80 the interval and the bank cost are both 2 and the row
+# cannot say which one spaces the stream. On sm_89 the interval is 1.110 and the
+# bank cost is the only term left that can hold a warp's rate at 2, which is what
+# makes the last two points there a statement about the file rather than about
+# the interval.
+#
+# 128 threads is four warps, which the hardware places one to each sub-core, and
+# every doubling from there doubles what a sub-core holds. The kernel is the same
+# in all four points and only the launch differs, so a difference between them is
+# the scheduler and not the code.
+#
+# The value is a median over every warp of the launch, which is what makes this a
+# statement about sharing and not about one warp: under a policy that shares the
+# slots the whole population sits at the product above, and a policy that ran one
+# warp ahead of the others would leave the median above it while one slot read 4.
+
+row.name = warp scheduling policy
+row.entry = warp_scheduling
+row.mechanism = a sub-core issues one instruction per cycle from one of its eligible warps, so a warp's own instruction rate is what one instruction occupies the sub-core for multiplied by the number of warps competing for those slots, until that product is shorter than the dependence it is waiting on
+row.spec = spec-04 section 4
+row.unit = cycles per FFMA issued by one warp of a dependent chain, by warps per sub-core
+row.expected.kind = declared
+row.expected.source = spec-04 section 4's one issue per cycle per sub-core, with the FMA pipe latency and interval microbench/rows/alu_latency and alu_throughput measure on each part and spec-04 section 7's bank cost read off this row's own region listing
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = warp_scheduling_w1, warp_scheduling_w2, warp_scheduling_w4, warp_scheduling_w8
+
+launch.point.warp_scheduling_w1.threads = 128
+launch.point.warp_scheduling_w1.label = 1 warp per sub-core
+launch.point.warp_scheduling_w1.sm_80.instructions = 69
+launch.point.warp_scheduling_w1.sm_80.expected = 4.14
+launch.point.warp_scheduling_w1.sm_80.expected.provenance = ampere-measured
+launch.point.warp_scheduling_w1.sm_80.expected.bound = none
+launch.point.warp_scheduling_w1.sm_89.instructions = 69
+launch.point.warp_scheduling_w1.sm_89.expected = 4.14
+launch.point.warp_scheduling_w1.sm_89.expected.provenance = ada-measured
+launch.point.warp_scheduling_w1.sm_89.expected.bound = none
+
+launch.point.warp_scheduling_w2.threads = 256
+launch.point.warp_scheduling_w2.label = 2 warps per sub-core
+launch.point.warp_scheduling_w2.sm_80.instructions = 69
+launch.point.warp_scheduling_w2.sm_80.expected = 4.14
+launch.point.warp_scheduling_w2.sm_80.expected.provenance = ampere-measured
+launch.point.warp_scheduling_w2.sm_80.expected.bound = none
+launch.point.warp_scheduling_w2.sm_89.instructions = 69
+launch.point.warp_scheduling_w2.sm_89.expected = 4.14
+launch.point.warp_scheduling_w2.sm_89.expected.provenance = ada-measured
+launch.point.warp_scheduling_w2.sm_89.expected.bound = none
+
+launch.point.warp_scheduling_w4.threads = 512
+launch.point.warp_scheduling_w4.label = 4 warps per sub-core
+launch.point.warp_scheduling_w4.sm_80.instructions = 69
+launch.point.warp_scheduling_w4.sm_80.expected = 8
+launch.point.warp_scheduling_w4.sm_80.expected.provenance = sass-derived
+launch.point.warp_scheduling_w4.sm_80.expected.bound = none
+launch.point.warp_scheduling_w4.sm_89.instructions = 69
+launch.point.warp_scheduling_w4.sm_89.expected = 8
+launch.point.warp_scheduling_w4.sm_89.expected.provenance = sass-derived
+launch.point.warp_scheduling_w4.sm_89.expected.bound = none
+
+launch.point.warp_scheduling_w8.threads = 1024
+launch.point.warp_scheduling_w8.label = 8 warps per sub-core
+launch.point.warp_scheduling_w8.sm_80.instructions = 69
+launch.point.warp_scheduling_w8.sm_80.expected = 16
+launch.point.warp_scheduling_w8.sm_80.expected.provenance = sass-derived
+launch.point.warp_scheduling_w8.sm_80.expected.bound = none
+launch.point.warp_scheduling_w8.sm_89.instructions = 69
+launch.point.warp_scheduling_w8.sm_89.expected = 16
+launch.point.warp_scheduling_w8.sm_89.expected.provenance = sass-derived
+launch.point.warp_scheduling_w8.sm_89.expected.bound = none

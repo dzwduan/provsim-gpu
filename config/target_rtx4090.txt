@@ -1,0 +1,102 @@
+# The physical target for the RTX 4090 alignment lane.
+#
+# This file identifies the part; it does not carry a second copy of the timing
+# parameters in sm_core.txt, memory_*.txt or tensor_pipe.txt. Compose it with
+# those layers and the run selection:
+#
+#     config/target_rtx4090.txt
+#     config/memory_structure.txt
+#     config/memory_latency.txt
+#     config/sm_core.txt
+#     config/sm_replay.txt
+#     config/tensor_pipe.txt
+#     config/run_sm89_stage4.txt
+#     config/trace_reader.txt
+#
+# Device limits below were read on ada-01.example (ssh alias ada-01),
+# device 0, on 2026-08-20 with cudaGetDeviceProperties/device attributes. The
+# allocation granularities are from CUDA 12.6's installed cuda_occupancy.h.
+# The run used driver 565.57.01 and CUDA 12.6.85.
+#
+# nvas-sim writes the target identity into every replay report. The full-GPU
+# task engine additionally consumes the resource limits for CTA admission.
+
+target.sku = rtx4090
+target.sku.provenance = ada-measured
+target.device_sku = rtx4090
+target.device_sku.provenance = ada-measured
+target.trace_arch = sm_89
+target.trace_arch.provenance = ada-measured
+target.timing_model = ada_rtx4090_v1
+target.timing_model.provenance = ada-measured
+target.fidelity_tier = correlated
+target.fidelity_tier.provenance = ada-measured
+
+target.compute_capability = 89
+target.compute_capability.provenance = ada-measured
+
+target.sm_count = 128
+target.sm_count.provenance = ada-measured
+# NVIDIA's Ada whitepaper lists 64 TPCs and 128 SMs for the RTX 4090.
+# Direct %smid probes establish how the CWD traverses the two SM lanes.
+target.sms_per_tpc = 2
+target.sms_per_tpc.provenance = paper-quoted
+
+# The qualified CTA/CWD matrix directly observes x-fastest CTA bundles of at
+# most three within the balanced first resident wave. Complete later-wave maps
+# vary across repetitions, so they are assigned from simulated CTA-completion
+# feedback instead of a fixed permutation.
+target.cta_placement.kind = cwd_feedback
+target.cta_placement.raster_bundle_max = 3
+target.cta_placement.raster_bundle_max.provenance = ada-measured
+
+# Device attributes queried on ada-01, device 0.
+target.warp_size = 32
+target.warp_size.provenance = ada-measured
+target.max_threads_per_block = 1024
+target.max_threads_per_block.provenance = ada-measured
+target.max_threads_per_sm = 1536
+target.max_threads_per_sm.provenance = ada-measured
+target.max_warps_per_sm = 48
+target.max_warps_per_sm.provenance = ada-measured
+target.max_ctas_per_sm = 24
+target.max_ctas_per_sm.provenance = ada-measured
+target.registers_per_sm = 65536
+target.registers_per_sm.provenance = ada-measured
+target.register_subpartitions = 4
+target.register_subpartitions.provenance = ada-measured
+target.shared_memory_per_sm_bytes = 102400
+target.shared_memory_per_sm_bytes.provenance = ada-measured
+target.shared_memory_per_block_optin_bytes = 101376
+target.shared_memory_per_block_optin_bytes.provenance = ada-measured
+target.reserved_shared_memory_per_block_bytes = 1024
+target.reserved_shared_memory_per_block_bytes.provenance = ada-measured
+
+# Dependent .ca pointer chase on ada-01 while sweeping block size and dynamic
+# shared memory identifies the three Ada carveout modes. The selected mode is
+# the smallest one that admits the shared allocation of all CTAs that the
+# thread/register limits could otherwise keep resident.
+target.shared_carveout.0.bytes = 32768
+target.shared_carveout.0.bytes.provenance = ada-measured
+target.shared_carveout.1.bytes = 65536
+target.shared_carveout.1.bytes.provenance = ada-measured
+target.shared_carveout.2.bytes = 102400
+target.shared_carveout.2.bytes.provenance = ada-measured
+
+# Empty-kernel timeline probe on ada-01. Nsys measured 1056/1119/1088 ns
+# outside the first-to-last user-instruction window for 8x512, 1x32 and
+# 128x512 launches. The same unmodified-clock PMU run measured 3755 cycles over
+# 1536 ns (2.445 cycles/ns); the central 1088 ns window is therefore 2660 SM
+# cycles. This is a task-engine activation stage, not a fitted SM-pipe latency.
+target.kernel_activation_cycles = 2660
+target.kernel_activation_cycles.provenance = ada-measured
+
+# Translation structure is not enabled by the A800 campaign.
+target.translation.kind = ideal
+
+# CUDA 12.6's installed cuda_occupancy.h states these allocation units for
+# compute major 8. They are vendor occupancy rules rather than fitted values.
+target.register_allocation_granularity = 256
+target.register_allocation_granularity.provenance = paper-quoted
+target.shared_allocation_granularity = 128
+target.shared_allocation_granularity.provenance = paper-quoted

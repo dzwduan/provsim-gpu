@@ -1,0 +1,404 @@
+# The SM core's parameters for compute capability 8.9. spec-04 fixes the
+# structure around these numbers; the numbers themselves are here so that
+# replacing an estimate with a measurement is a data change.
+#
+# Two keys spec-04 section 11 sweeps are deliberately absent from this file:
+#
+#     sm.icache.stream_buffer.entries      swept over 1..32
+#     sm.rf.read_ports_per_bank            swept over 1 and 2
+#
+# and so are the five keys that select a mechanism:
+#
+#     sm.arbiter.kind          cggty | lrr
+#     sm.dependence.kind       control_bits | oracle
+#     sm.register_file.kind    banked | zero_cost
+#     sm.divergence.kind       traced | converged
+#     sm.spinloop.kind         replay_traced_count | operand_driven
+#
+# A key defined twice is an error rather than an override, so a default here
+# would make the sweep unrunnable without editing this file, and a run that
+# forgot to state a selection would inherit a constant silently. The run file
+# states all seven and load_config rejects the run that does not.
+#
+# Every number in this file carries a spec-07 section 3 tag beside it and
+# load_sm_parameters refuses the load without one. The exception is
+# sm.spinloop.extra_iteration_bound at the end: it bounds a simulated wait and
+# asserts nothing about the part, so it has no origin to state. A tag on it
+# would say that some source measured, quoted or assumed a property of the
+# hardware, and none did.
+
+# [ada-measured] cudaGetDeviceProperties on ada-01 reports 1536 resident
+# threads and a 32-lane warp, giving exactly 48 resident warps per SM.
+# [paper-quoted] three instruction buffer
+# entries per warp: the MICRO 2025 paper proposes three as the smallest depth
+# that can preserve its greedy policy across two fetch/decode stages, but calls
+# the value an assumption rather than a direct count. The Ada experiment in
+# docs/evidence/evidence-rtx4090-config.md cannot distinguish it from a deeper
+# buffer.
+sm.warps_per_sm = 48
+sm.warps_per_sm.provenance = ada-measured
+sm.ib_entries_per_warp = 3
+sm.ib_entries_per_warp.provenance = paper-quoted
+
+# Instruction supply, spec-04 section 3. The geometry of the two levels is not
+# published for this part; what the paper fixes is the stream buffer, and the
+# sensitivity study that puts the whole prefetcher at 32 points of MAPE is the
+# reason any of this is modelled.
+#
+# [sass-derived] the instruction size. Every sm_89 listing this project has
+# printed steps its addresses by 0x10, and docs/validation/measurements-sm89.md
+# carries those listings beside the rows that produced them. It is read off a
+# binary and not off an execution, which is what the tag names.
+#
+# [paper-quoted] the stream buffer's hit latency, the one figure in this block
+# the sentence above attributes to the paper. Its entry count is a swept value
+# and is not in this file.
+#
+# [ada-measured] the instruction line size. microbench/icache_line_probe warms
+# aligned code at +0, +32, +64 and +128 bytes before a backward call to one
+# fixed target. The first three take 56 cycles and +128 takes 70 in every one
+# of 15 repetitions; the retained cubin aligns each code section to 128 bytes.
+#
+# [ada-measured] the AD102 footprint probe places the first supply knee at
+# 64 KiB per SMSP and the second at 128--144 KiB at SM scope. The probe does
+# not expose sets or ways.
+#
+# [assumed] the L0 organization, 32 sets x 16 ways of 128-byte lines: 64 KiB,
+# the first footprint knee. 16 ways is the smallest power of two at which a
+# modulo-indexed 64 KiB L0 predicts no miss through 10 blocks at a 64 KiB
+# stride, where all blocks share one set; E2 ran 10 blocks without a miss at
+# every stride from 2 to 64 KiB
+# (docs/validation/uniform-pipe-l0-geometry-rtx4090-20261019.md). That E2
+# reading is outside its predeclared rules, so this is a choice and not a
+# measurement. It replaces 128 x 4, whose only documented source was the
+# frontend design recorded in nv_patent/spec/sm/sm_frontend.md and which E2
+# contradicts at strides of 8 KiB and above.
+#
+# [assumed] the L1 sets and ways follow the 8-way frontend design recorded in
+# nv_patent/spec/sm/sm_frontend.md, a design note and not a published source.
+# Its 128 KB total is consistent with the L1-to-L2 step that note reports at
+# 128-144 KB; the split into sets and ways is not measured. Set mapping and
+# replacement remain an open experiment at both levels.
+# [assumed] hit latencies and the L1 miss latency remain unchanged until the
+# latency campaign isolates them.
+#
+# microbench/rows/instruction_supply brackets the L1: a warp walking 58.0 KB
+# still issues at the FMA pipe's interval while one walking 66.3 KB does not.
+# The 64 KB below is inside that (58.0, 66.3] KB bracket and stays assumed -- a
+# bracket is consistent with the value, does not derive it, and says nothing
+# about how the capacity divides into the sets and ways it is written as. The
+# same row bounds what a swept stream_buffer.entries may predict: at four times
+# this L1 the measured cost is 39 cycles a 128-byte line on a800 and 44 on
+# 4090d, not the 200 of a miss and not the interval of a hit.
+sm.instruction_bytes = 16
+sm.instruction_bytes.provenance = sass-derived
+sm.icache.line_bytes = 128
+sm.icache.line_bytes.provenance = ada-measured
+sm.icache.l0.sets = 32
+sm.icache.l0.sets.provenance = assumed
+sm.icache.l0.ways = 16
+sm.icache.l0.ways.provenance = assumed
+sm.icache.l0.hit_latency = 1
+sm.icache.l0.hit_latency.provenance = assumed
+sm.icache.stream_buffer.hit_latency = 4
+sm.icache.stream_buffer.hit_latency.provenance = paper-quoted
+sm.icache.l1.sets = 128
+sm.icache.l1.sets.provenance = assumed
+sm.icache.l1.ways = 8
+sm.icache.l1.ways.provenance = assumed
+sm.icache.l1.hit_latency = 20
+sm.icache.l1.hit_latency.provenance = assumed
+sm.icache.l1.miss_latency = 200
+sm.icache.l1.miss_latency.provenance = assumed
+
+# spec-04 section 4: a fixed-latency instruction that reads the constant address
+# space has its tag looked up at Issue, and the scheduler waits this many cycles
+# on a miss before abandoning the warp for the youngest ready one.
+#
+# [assumed] The section states the mechanism and not the window.
+# microbench/rows/constant_l0 measures what the miss costs, which is a different
+# number and is in config/memory_structure.txt; how long the scheduler waits
+# before giving the issue slot away has not been measured on either part.
+sm.issue.constant_miss_abandon_cycles = 4
+sm.issue.constant_miss_abandon_cycles.provenance = assumed
+
+# A runtime-uniform direct BRA was measured with its target rewritten to the
+# sequential next CS2R, so taken and not-taken execute the same successor. With
+# only the BRA control stall changed, stalls 1..11 give not-taken = 20 + stall
+# and taken = max(30, 20 + stall), exactly in 15/15 samples at every point.
+# This is therefore a ten-cycle floor on that warp's next issue, not an added
+# branch latency and not branch-pipe occupancy.
+sm.branch.taken_immediate_issue_floor = 10
+sm.branch.taken_immediate_issue_floor.provenance = ada-measured
+
+# Register file, spec-04 section 7. 65536 registers per SM over 32 lanes, four
+# sub-cores and two banks leaves 256 warp-wide registers per bank. Allocate
+# reserves each physical scalar source read in one of the next three per-bank
+# slots; adjacent instructions may therefore interleave reads while their
+# latency remains fixed. A wider tensor group retains at least its own per-bank
+# read span. Repeating one register at several operand positions consumes one
+# physical read, while RFC hits consume none.
+#
+# [ada-measured] The bank count. Equal-length, three-distinct-source FFMA streams
+# are classified from their final physical R numbers before timing. The
+# mod-two-balanced streams have lower read demand under two banks but higher
+# demand under four. Their measured rate follows the two-bank ordering across
+# two independent physical-register patterns. No workload error selected the
+# value.
+sm.rf.banks = 2
+sm.rf.banks.provenance = ada-measured
+
+# [assumed] The remaining three numeric values. The bank and RFC rows identify
+# duplicate-read broadcast and overlapping per-bank reservations, but aggregate
+# throughput does not uniquely separate their latency, lookahead, or capacity.
+sm.rf.operand_read_cycles = 3
+sm.rf.operand_read_cycles.provenance = assumed
+sm.rf.allocate_lookahead_cycles = 3
+sm.rf.allocate_lookahead_cycles.provenance = assumed
+sm.rfc.sub_entries = 3
+sm.rfc.sub_entries.provenance = assumed
+
+# Execution pipes, spec-04 section 8. The interval is cycles between one
+# instruction entering a pipe and the next being accepted; the latency is cycles
+# from issue to write-back, which is what a microbenchmark reports and what the
+# compiler's stall counter encodes.
+#
+# Each measured latency is tagged at its own key: the FMA and ALU pipe-wide
+# values below, and the DADD and DFMA opcode overrides after the double-precision pipe.
+# Every remaining latency is what the structure implies and retains the
+# `assumed` tag that spec-07 section 3 assigns such a value. The FFMA, IADD3 and
+# DADD measurements agree with the values this file already held; a measurement
+# that agrees is still a measurement, because a later edit then contradicts a
+# target run rather than an inference.
+# spec-04 section 11's stall-counter cross-check over a corpus of real sm_89
+# SASS is what would bound the remaining assumptions, and it has not been run
+# against this file.
+
+# 32 FP32 lanes per sub-core: a full warp per cycle. The interval row reads
+# 1.110 cycles per independent FFMA on 4090d against 2.079 on a800, which is the
+# same rule reading the two parts' different widths and not a difference in the
+# rule. Both columns of this pipe are now the target part's own.
+sm.pipe.fma.interval = 1
+sm.pipe.fma.interval.provenance = ada-measured
+sm.pipe.fma.latency = 4
+sm.pipe.fma.latency.provenance = ada-measured
+
+# 16 INT32 lanes per sub-core: half a warp, so two cycles. The interval row
+# reads 2.204 on both parts.
+sm.pipe.alu.interval = 2
+sm.pipe.alu.interval.provenance = ada-measured
+sm.pipe.alu.latency = 4
+sm.pipe.alu.latency.provenance = ada-measured
+
+# The transcendental unit is four lanes per sub-core. Section 8 derives 1 and 2
+# for the full and half-warp units and says the interval never exceeds 2 under
+# that rule; this unit is narrower than the rule covers, so its interval is
+# stated here as configuration and is one of the numbers spec-07 measures. The
+# interval row reads 8.180 on a800 and 8.188 on 4090d for a chain of independent
+# MUFU.RSQ, so the 8 stands on both parts. A dependent MUFU.RSQ chain reads
+# 17.000 cycles on ada-01. The producer assigns timing-distinct stable opcode
+# IDs to RCP and RSQ, so the rows below can use separate evidence without
+# changing the closed v1/v2 row layout. The pipe-wide 16 remains the fallback
+# for old containers and MUFU forms without a specialized ID.
+# It stays assumed rather than borrowing 17: ID 65 also covers unmeasured EX2,
+# LG2, SIN, COS, TANH and 64H forms whose result latency is not established here.
+# The interval stays pipe-wide: it is the acceptance rate of the shared
+# four-lane MUFU seat measured with an independent RSQ stream, whereas the
+# split below concerns when a sub-operation's dependent result becomes ready.
+sm.pipe.special_function.interval = 8
+sm.pipe.special_function.interval.provenance = ada-measured
+sm.pipe.special_function.latency = 16
+sm.pipe.special_function.latency.provenance = assumed
+
+# MUFU.RCP and MUFU.RSQ, stable opcode IDs 106 and 107. A predicated RCP chain
+# and its identically shaped RSQ control both read 17.110 cycles per operation;
+# the unpredicated RSQ chain reads 17.000, isolating their common 0.110-cycle
+# control cost and the shared whole-cycle latency of 17. The complete target
+# record is named in docs/evidence/evidence-rtx4090-config.md.
+sm.latency.opcode_106.cycles = 17
+sm.latency.opcode_106.provenance = ada-measured
+sm.latency.opcode_107.cycles = 17
+sm.latency.opcode_107.provenance = ada-measured
+
+# F2F.F32.F64 and F2F.F64.F32, stable opcode IDs 108 and 109. Pure direction
+# chains read 42.092 and 42.173 cycles per instruction, while their alternating
+# chain reads 41.999. Both use the shared double-precision seat whose measured
+# interval is 16 cycles.
+sm.latency.opcode_108.cycles = 42
+sm.latency.opcode_108.provenance = ada-measured
+sm.latency.opcode_109.cycles = 42
+sm.latency.opcode_109.provenance = ada-measured
+
+# One unit for the whole SM on this compute capability, which is why its busy
+# counter is per SM. In seven Hotspot launches on ada-01, NCU counted exactly
+# 16 sm__pipe_fp64_cycles_active.sum cycles per
+# smsp__inst_executed_pipe_fp64.sum instruction (375680/23480 in each full
+# launch and 112976/7061 in the tail). Across all launches the 147941
+# instructions are 42212 DADD, 31659 DFMA and 74070 F32/F64 F2F; NCU does not
+# disaggregate them. The ratio directly measures the shared pipe's interval for
+# that mix without using the workload's cycle error. The generic producer
+# latency remains the fallback for the other opcodes on this pipe.
+sm.pipe.double_precision.interval = 16
+sm.pipe.double_precision.interval.provenance = ada-measured
+sm.pipe.double_precision.latency = 48
+sm.pipe.double_precision.latency.provenance = assumed
+
+# DADD, base opcode 16. A 16384-operation dependent chain reads 47.999 cycles
+# per instruction over 15/15 stable repetitions on ada-01. This opcode-specific
+# row makes that evidence explicit without promoting the same value for DMUL or
+# DSETP. It equals the fallback above, so replay timing does not change.
+sm.latency.opcode_16.cycles = 48
+sm.latency.opcode_16.provenance = ada-measured
+
+# DFMA, base opcode 18. A pure 16384-operation dependent chain reads 54.000
+# cycles per instruction over 15/15 stable repetitions on ada-01. CUDA 12.6
+# retained all 64 DFMA sites in the 70-row region, with no stack frame or spill.
+# This override does not change the shared pipe's measured 16-cycle acceptance
+# interval or promote the 48-cycle fallback for the remaining FP64 operations.
+sm.latency.opcode_18.cycles = 54
+sm.latency.opcode_18.provenance = ada-measured
+
+# The tensor seat has no keys here, and it must not have any. spec-06 section 5
+# supplies the interval and the latency per opcode and per target, derived from
+# six measured rates in config/tensor_pipe.txt by
+#
+#     interval = max(tensor.interval_floor, 4 sub-cores * 2MNK / rate)
+#
+# and they range over 4..32 on this part alone. This file used to carry 32 for
+# both. That is the QMMA.16832.F32 case specifically -- the case spec-04 section
+# 4 names, a main loop scheduling one every 16 cycles against a pipe that
+# accepts one every 32 -- and consumed as a pipe-wide number it would raise the
+# sm_80 intervals of 4, 8 and 16 to 32.
+
+# The taken-immediate floor above is separate from this generic branch seat.
+# This row also covers BSSY, BSYNC, EXIT, CALL, RET and not-taken BRA, so neither
+# column is retagged from the taken-only measurement.
+sm.pipe.branch.interval = 1
+sm.pipe.branch.interval.provenance = assumed
+sm.pipe.branch.latency = 4
+sm.pipe.branch.latency.provenance = assumed
+
+# The uniform-datapath seat UIADD3 issues on. E1 in
+# docs/validation/uniform-pipe-l0-geometry-rtx4090-20261019.md, run
+# $HOME/provsim-remeasure/runs/seat-20261019T035722 on ada-01:
+# independent UIADD3 streams of 256, 512 and 1024 per warp, one warp per
+# sub-core, read 516, 1028 and 2052 cycles, a slope of 2.0000 cycles per
+# instruction with zero spread over 28 samples. The interval is per pipe and
+# the measurement covers UIADD3 only; UPOPC, UIMAD, ULOP3, VOTEU and the other
+# opcodes on this pipe take the value without an interval measurement.
+sm.pipe.uniform.interval = 2
+sm.pipe.uniform.interval.provenance = ada-measured
+# [assumed] The pipe-wide latency. UIADD3 and UPOPC have measured rows below.
+sm.pipe.uniform.latency = 4
+sm.pipe.uniform.latency.provenance = assumed
+
+# ULDC and UMOV, base opcodes 93 and 96, on a seat separate from UIADD3's. Same
+# run: alone, each issues every 1.0078 cycles, the rate of the NOP control.
+# UIADD3 alternated with either costs 2.0000 cycles per pair; a shared seat
+# predicts 3.0078. Whether ULDC and UMOV share a seat with each other is
+# unresolved (both alone intervals are 1, the E1 design limit), and at an
+# interval of 1 that choice does not change timing.
+sm.pipe.uniform_move.interval = 1
+sm.pipe.uniform_move.interval.provenance = ada-measured
+# [assumed] The uniform pipe's fallback latency, unchanged by the seat split.
+# ULDC has its measured row below; UMOV has no latency measurement.
+sm.pipe.uniform_move.latency = 4
+sm.pipe.uniform_move.latency.provenance = assumed
+
+# MOVM (register-to-register matrix transpose, no memory access) and
+# CCTL.IVALL. The public CUDA Binary Utilities instruction-set reference lists
+# MOVM under movement instructions and CCTL under load/store instructions. The
+# model puts both on this seat, which creates no cache request; the placement
+# is an assumption with no measurement on any part. None of the eight RTX 4090
+# workloads executes either opcode (gpu.sm.pmu.pipe_mio_instructions = 0 in
+# every head-oracle report), so no workload result depends on these values.
+# [assumed] Interval 1: an unmeasured seat adds no throughput limit beyond the
+# one-per-cycle issue slot, as the branch seat above does.
+sm.pipe.mio.interval = 1
+sm.pipe.mio.interval.provenance = assumed
+# [assumed] Latency 4: the fixed latency of the integer pipe, which carries
+# SHFL, the other cross-lane register movement.
+sm.pipe.mio.latency = 4
+sm.pipe.mio.latency.provenance = assumed
+
+# UIADD3, base opcode 90. The retained short and long regions have 63 and 127
+# dependent UPOPC/UIADD3 pairs followed by the same vector tail, and read 623
+# and 1135 cycles. UPOPC-only controls read 366 and 622, so subtracting the two
+# 64-operation slopes gives four cycles per UIADD3. All 888442 dynamic UIADD3
+# rows in the eight-workload trace set have a one-register destination, and
+# CUDA 12.6 disassembly of those binaries contains only the measured plain
+# UIADD3 form, not .X, carry-out or .64 variants.
+sm.latency.opcode_90.cycles = 4
+sm.latency.opcode_90.provenance = ada-measured
+
+# ULDC, base opcode 93. With identical post-clock consumers, adding one ULDC
+# changes 40 to 42 cycles and adding one ULDC.64 changes 45 to 47 cycles in all
+# 15 repetitions. The workload binaries contain only these two widths, so the
+# shared base-opcode row is measured for every ULDC shape they execute. The
+# current operand-read floor makes two and the old fallback four complete on
+# the same replay cycle, so this row records architecture without changing the
+# present workload timing.
+sm.latency.opcode_93.cycles = 2
+sm.latency.opcode_93.provenance = ada-measured
+
+# UPOPC, base opcode 98. Branch-free 64- and 128-operation chains differ only
+# by 64 dependent UPOPC instructions and read 366 and 622 cycles in every one of
+# 15 repetitions on ada-01: (622 - 366) / 64 = 4 cycles. The generic uniform
+# latency above stays assumed because this one opcode does not establish the
+# result latency of UIMAD or the rest of the uniform family.
+sm.latency.opcode_98.cycles = 4
+sm.latency.opcode_98.provenance = ada-measured
+
+# A variable-latency result needs one cycle more than a fixed-latency one, and
+# loses the write-back cycle to it when the two collide.
+#
+# [assumed] The rule is spec-04 section 8's; the extra cycle is what it costs
+# here and no measurement separates it from the latency it is added to.
+sm.pipe.variable_latency_writeback_extra = 1
+sm.pipe.variable_latency_writeback_extra.provenance = assumed
+
+# Per-sub-core memory instruction queues. The values are total observable
+# admission capacities; they do not infer an internal entries/latch split.
+# Retained SASS fixes target warps 0,4,... on one SMSP. The 2026-09-01 ada-01
+# rerun is summarized in $HOME/nv_patent/spec/sm/tests/rtx4060/
+# lsu_frontend.ada-01.20260901.txt. NCU's named LSU queue is
+# full at six synchronized L1-hit LDGs but not five; its named MIO queue is full
+# at eight conflict-free LDS rows but not seven. See the RTX 4090 evidence file.
+sm.memory_queue.lg_capacity = 5
+sm.memory_queue.lg_capacity.provenance = ada-measured
+sm.memory_queue.mio_capacity = 7
+sm.memory_queue.mio_capacity.provenance = ada-measured
+sm.memory_queue.address_calculation_period = 4
+# [paper-quoted] The four-cycle period is a column of the section 9 issue-timing
+# table, which is the paper's measurement and not one taken here.
+sm.memory_queue.address_calculation_period.provenance = paper-quoted
+
+# How long the unit holds an instruction, counted from the cycle its address is
+# presented to the shared structures. The period above is the unit's throughput
+# and this is its latency; the section 9 table needs both, because what lets the
+# sixth memory instruction issue is the first one freeing its entry and not the
+# second one starting.
+#
+# Read off that table. The first stall is at cycle 13 and spec-04's own pipeline
+# puts the presentation at cycle 4 -- Control the cycle after issue, the address
+# calculation the cycle after that -- so the unit holds it for nine. The
+# cross-check is spec-05 section 4: eleven cycles from issue to the release of
+# the read barrier is that table's WAR for a global load with a 32-bit regular
+# address register, which is the access the section 9 measurement used.
+#
+# [assumed] and not paper-quoted, which is the difference between this key and
+# the period above it. Nine is not a column of the table; it is what the table
+# implies once spec-04's pipeline places the presentation at cycle 4, and that
+# placement is ours.
+sm.memory_queue.address_calculation_latency = 9
+sm.memory_queue.address_calculation_latency.provenance = assumed
+
+# spec-04 section 10.4: a simulated spin that runs this many iterations past the
+# traced count without observing its release is NVSIM-E-SPINLOOP-UNRELEASED. The
+# bound exists so that a missing release fails the run instead of hanging it.
+#
+# The one key in this file with no provenance tag, and it must not acquire one.
+# It bounds how long a simulated wait runs before the run is failed rather than
+# hung; the part has no such number, so there is no origin to record. See
+# load_sm_parameters, which reads it through its own reader for this reason.
+sm.spinloop.extra_iteration_bound = 1024

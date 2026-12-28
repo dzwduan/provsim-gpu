@@ -1,0 +1,183 @@
+# Execution-pipe latency, spec-04 section 8.
+#
+# The expected values are the dissection paper's own, read out of
+# ref-micro2025-core.md section 8.4: FADD 4 (p.3), FFMA 4 (p.8), HADD2 5 (p.8).
+# They are paper-quoted and not ampere-measured even on the Ampere host, because
+# the paper took them on neither of this project's two machines, and the bound is
+# none because the source states integers and no dispersion.
+#
+# The integer, double and transcendental points are different and say so. Their
+# expected values preserve the configuration assumptions these points were
+# added to test; they do not validate the instrument. The two float points above
+# are what check that the instrument is working when it reports the new values.
+#
+# The half point is a third case and its label carries it. ptxas will not emit a
+# chain of one half opcode: it alternates HADD2 with HFMA2.MMA one for one, and
+# it does the same for sub.f16x2 and for fma.rn.f16x2. So the expected value
+# below is the paper's HADD2 latency while the region is an alternation of two
+# encodings, and the two are not the same chain. The number this point reports is
+# the half pipe as the compiler reaches it, which is the chain a real half
+# program executes; it is not a measurement of HADD2 alone and must not be read
+# as one.
+#
+# A dependent chain measures latency only if the region really is one chain. The
+# instruction counts below are read from the listing with --report-regions, and a
+# compiler that shortened the chain changes the count and fails the run.
+#
+# The predicated RCP point has a paired RSQ control. Both execute the same 64
+# timing instructions behind two runtime predicates; equality between their raw
+# results establishes whether the sub-operations share a latency, while the
+# unpredicated RSQ point supplies the absolute latency without predicate/loop
+# overhead. The raw predicated value is not itself a configuration parameter.
+#
+# The three F2F points isolate the two F64 conversion directions and their
+# alternating pair. Register packing closes each direction's dependency chain
+# without an instruction between conversions. The manifest pins total region
+# size; the region SASS retained in the measurement record separately confirms
+# 64 target F2F rows and no interleaved helper.
+
+row.name = execution-pipe latency
+row.entry = alu_latency
+row.mechanism = a warp with one dependent chain and nothing else to issue starts its next instruction only when the previous one has written back, so the interval between two instructions of the same class is that class's issue-to-write-back latency
+row.spec = spec-04 section 8
+row.unit = cycles per instruction issued by one warp with a full dependence on the instruction before it
+row.expected.kind = declared
+row.expected.source = ref-micro2025-core.md section 8.4 for the three latencies the paper publishes; the pre-measurement config/sm_core.txt fallbacks for the IADD3, DADD, DFMA, MUFU and F2F assumptions this row measures
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = alu_latency_ffma, alu_latency_fadd, alu_latency_hadd2, alu_latency_iadd3, alu_latency_dadd, alu_latency_dfma, alu_latency_mufu_rsq, alu_latency_predicated_mufu_rcp, alu_latency_predicated_mufu_rsq, alu_latency_f2f_f64_pair, alu_latency_f2f_f64_up, alu_latency_f2f_f64_down
+
+launch.point.alu_latency_ffma.threads = 32
+launch.point.alu_latency_ffma.label = FFMA dependent chain
+launch.point.alu_latency_ffma.sm_80.instructions = 69
+launch.point.alu_latency_ffma.sm_80.expected = 4
+launch.point.alu_latency_ffma.sm_80.expected.provenance = paper-quoted
+launch.point.alu_latency_ffma.sm_80.expected.bound = none
+launch.point.alu_latency_ffma.sm_89.instructions = 69
+launch.point.alu_latency_ffma.sm_89.expected = 4
+launch.point.alu_latency_ffma.sm_89.expected.provenance = paper-quoted
+launch.point.alu_latency_ffma.sm_89.expected.bound = none
+
+launch.point.alu_latency_fadd.threads = 32
+launch.point.alu_latency_fadd.label = FADD dependent chain
+launch.point.alu_latency_fadd.sm_80.instructions = 68
+launch.point.alu_latency_fadd.sm_80.expected = 4
+launch.point.alu_latency_fadd.sm_80.expected.provenance = paper-quoted
+launch.point.alu_latency_fadd.sm_80.expected.bound = none
+launch.point.alu_latency_fadd.sm_89.instructions = 68
+launch.point.alu_latency_fadd.sm_89.expected = 4
+launch.point.alu_latency_fadd.sm_89.expected.provenance = paper-quoted
+launch.point.alu_latency_fadd.sm_89.expected.bound = none
+
+launch.point.alu_latency_hadd2.threads = 32
+launch.point.alu_latency_hadd2.label = half add chain, HADD2 alternating with HFMA2.MMA
+launch.point.alu_latency_hadd2.sm_80.instructions = 68
+launch.point.alu_latency_hadd2.sm_80.expected = 5
+launch.point.alu_latency_hadd2.sm_80.expected.provenance = paper-quoted
+launch.point.alu_latency_hadd2.sm_80.expected.bound = none
+launch.point.alu_latency_hadd2.sm_89.instructions = 68
+launch.point.alu_latency_hadd2.sm_89.expected = 5
+launch.point.alu_latency_hadd2.sm_89.expected.provenance = paper-quoted
+launch.point.alu_latency_hadd2.sm_89.expected.bound = none
+
+launch.point.alu_latency_iadd3.threads = 32
+launch.point.alu_latency_iadd3.label = IADD3 dependent chain
+launch.point.alu_latency_iadd3.sm_80.instructions = 37
+launch.point.alu_latency_iadd3.sm_80.expected = 4
+launch.point.alu_latency_iadd3.sm_80.expected.provenance = assumed
+launch.point.alu_latency_iadd3.sm_80.expected.bound = none
+launch.point.alu_latency_iadd3.sm_89.instructions = 37
+launch.point.alu_latency_iadd3.sm_89.expected = 4
+launch.point.alu_latency_iadd3.sm_89.expected.provenance = assumed
+launch.point.alu_latency_iadd3.sm_89.expected.bound = none
+
+launch.point.alu_latency_dadd.threads = 32
+launch.point.alu_latency_dadd.label = DADD dependent chain
+launch.point.alu_latency_dadd.sm_80.instructions = 70
+launch.point.alu_latency_dadd.sm_80.expected = 48
+launch.point.alu_latency_dadd.sm_80.expected.provenance = assumed
+launch.point.alu_latency_dadd.sm_80.expected.bound = none
+launch.point.alu_latency_dadd.sm_89.instructions = 71
+launch.point.alu_latency_dadd.sm_89.expected = 48
+launch.point.alu_latency_dadd.sm_89.expected.provenance = assumed
+launch.point.alu_latency_dadd.sm_89.expected.bound = none
+
+launch.point.alu_latency_dfma.threads = 32
+launch.point.alu_latency_dfma.label = DFMA dependent chain
+launch.point.alu_latency_dfma.sm_80.instructions = 70
+launch.point.alu_latency_dfma.sm_80.expected = 48
+launch.point.alu_latency_dfma.sm_80.expected.provenance = assumed
+launch.point.alu_latency_dfma.sm_80.expected.bound = none
+launch.point.alu_latency_dfma.sm_89.instructions = 70
+launch.point.alu_latency_dfma.sm_89.expected = 48
+launch.point.alu_latency_dfma.sm_89.expected.provenance = assumed
+launch.point.alu_latency_dfma.sm_89.expected.bound = none
+
+launch.point.alu_latency_mufu_rsq.threads = 32
+launch.point.alu_latency_mufu_rsq.label = MUFU.RSQ dependent chain
+launch.point.alu_latency_mufu_rsq.sm_80.instructions = 68
+launch.point.alu_latency_mufu_rsq.sm_80.expected = 16
+launch.point.alu_latency_mufu_rsq.sm_80.expected.provenance = assumed
+launch.point.alu_latency_mufu_rsq.sm_80.expected.bound = none
+launch.point.alu_latency_mufu_rsq.sm_89.instructions = 68
+launch.point.alu_latency_mufu_rsq.sm_89.expected = 16
+launch.point.alu_latency_mufu_rsq.sm_89.expected.provenance = assumed
+launch.point.alu_latency_mufu_rsq.sm_89.expected.bound = none
+
+launch.point.alu_latency_predicated_mufu_rcp.threads = 32
+launch.point.alu_latency_predicated_mufu_rcp.label = predicated MUFU.RCP chain
+launch.point.alu_latency_predicated_mufu_rcp.sm_80.instructions = 72
+launch.point.alu_latency_predicated_mufu_rcp.sm_80.expected = 16
+launch.point.alu_latency_predicated_mufu_rcp.sm_80.expected.provenance = assumed
+launch.point.alu_latency_predicated_mufu_rcp.sm_80.expected.bound = none
+launch.point.alu_latency_predicated_mufu_rcp.sm_89.instructions = 72
+launch.point.alu_latency_predicated_mufu_rcp.sm_89.expected = 16
+launch.point.alu_latency_predicated_mufu_rcp.sm_89.expected.provenance = assumed
+launch.point.alu_latency_predicated_mufu_rcp.sm_89.expected.bound = none
+
+launch.point.alu_latency_predicated_mufu_rsq.threads = 32
+launch.point.alu_latency_predicated_mufu_rsq.label = predicated MUFU.RSQ control
+launch.point.alu_latency_predicated_mufu_rsq.sm_80.instructions = 72
+launch.point.alu_latency_predicated_mufu_rsq.sm_80.expected = 16
+launch.point.alu_latency_predicated_mufu_rsq.sm_80.expected.provenance = assumed
+launch.point.alu_latency_predicated_mufu_rsq.sm_80.expected.bound = none
+launch.point.alu_latency_predicated_mufu_rsq.sm_89.instructions = 72
+launch.point.alu_latency_predicated_mufu_rsq.sm_89.expected = 16
+launch.point.alu_latency_predicated_mufu_rsq.sm_89.expected.provenance = assumed
+launch.point.alu_latency_predicated_mufu_rsq.sm_89.expected.bound = none
+
+launch.point.alu_latency_f2f_f64_pair.threads = 32
+launch.point.alu_latency_f2f_f64_pair.label = alternating F32/F64 F2F chain
+launch.point.alu_latency_f2f_f64_pair.sm_80.instructions = 68
+launch.point.alu_latency_f2f_f64_pair.sm_80.expected = 4
+launch.point.alu_latency_f2f_f64_pair.sm_80.expected.provenance = assumed
+launch.point.alu_latency_f2f_f64_pair.sm_80.expected.bound = none
+launch.point.alu_latency_f2f_f64_pair.sm_89.instructions = 68
+launch.point.alu_latency_f2f_f64_pair.sm_89.expected = 4
+launch.point.alu_latency_f2f_f64_pair.sm_89.expected.provenance = assumed
+launch.point.alu_latency_f2f_f64_pair.sm_89.expected.bound = none
+
+launch.point.alu_latency_f2f_f64_up.threads = 32
+launch.point.alu_latency_f2f_f64_up.label = F2F.F64.F32 dependent chain
+launch.point.alu_latency_f2f_f64_up.sm_80.instructions = 69
+launch.point.alu_latency_f2f_f64_up.sm_80.expected = 4
+launch.point.alu_latency_f2f_f64_up.sm_80.expected.provenance = assumed
+launch.point.alu_latency_f2f_f64_up.sm_80.expected.bound = none
+launch.point.alu_latency_f2f_f64_up.sm_89.instructions = 69
+launch.point.alu_latency_f2f_f64_up.sm_89.expected = 4
+launch.point.alu_latency_f2f_f64_up.sm_89.expected.provenance = assumed
+launch.point.alu_latency_f2f_f64_up.sm_89.expected.bound = none
+
+launch.point.alu_latency_f2f_f64_down.threads = 32
+launch.point.alu_latency_f2f_f64_down.label = F2F.F32.F64 dependent chain
+launch.point.alu_latency_f2f_f64_down.sm_80.instructions = 73
+launch.point.alu_latency_f2f_f64_down.sm_80.expected = 4
+launch.point.alu_latency_f2f_f64_down.sm_80.expected.provenance = assumed
+launch.point.alu_latency_f2f_f64_down.sm_80.expected.bound = none
+launch.point.alu_latency_f2f_f64_down.sm_89.instructions = 74
+launch.point.alu_latency_f2f_f64_down.sm_89.expected = 4
+launch.point.alu_latency_f2f_f64_down.sm_89.expected.provenance = assumed
+launch.point.alu_latency_f2f_f64_down.sm_89.expected.bound = none

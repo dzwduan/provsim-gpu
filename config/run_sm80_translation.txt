@@ -1,0 +1,24 @@
+# Structural A800 translation replay. This composition is for traces whose V2
+# allocation rows explicitly carry a 2 MiB VMM page class. Ordinary cudaMalloc
+# rows remain unknown and bypass translation timing.
+sm.icache.stream_buffer.entries = 8
+sm.icache.stream_buffer.entries.provenance = paper-quoted
+sm.rf.read_ports_per_bank = 1
+sm.rf.read_ports_per_bank.provenance = assumed
+sm.arbiter.kind = cggty
+sm.dependence.kind = control_bits
+sm.register_file.kind = banked
+sm.divergence.kind = traced
+sm.spinloop.kind = operand_driven
+memory.kind = fixed_latency
+sm_environment.kind = single_client
+memory.a1.hash = line_aligned_allocation
+
+target.translation.kind = utlb_2mib
+target.translation.utlb.entries_2mib = 16
+target.translation.utlb.entries_2mib.provenance = target-measured
+target.translation.utlb.scope = per_sm
+target.translation.utlb.scope.provenance = target-measured
+target.translation.utlb.replacement = recency_stack_assumption
+target.translation.utlb.replacement.provenance = assumed
+target.translation.downstream = ideal

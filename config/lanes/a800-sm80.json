@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "a800-sm80",
+  "target": {
+    "gpu_name": "NVIDIA A800-SXM4-80GB",
+    "compute_capability": "8.0",
+    "sm_count": 108,
+    "device": 0
+  },
+  "model_target": {
+    "sku": "a800",
+    "compute_capability": 80,
+    "sm_count": 108
+  },
+  "toolchain": {
+    "default_cuda_version": "12.8",
+    "nvbit_version": "1.8"
+  },
+  "simulation": {
+    "reader": "v2",
+    "full_gpu": true,
+    "trace_writer_config": "config/trace_v2_stage5.txt",
+    "config_files": [
+      "config/trace_reader_sm80.txt",
+      "config/target_a800.txt",
+      "config/memory_structure.txt",
+      "config/memory_latency.txt",
+      "config/sm_core_sm80.txt",
+      "config/sm_replay.txt",
+      "config/tensor_pipe.txt",
+      "config/run_sm80_smoke.txt"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+# The Stage 4 replay driver. These four numbers decide how much of the trace is
+# in memory at once and how far ahead of the SM the driver reads; none of them
+# is a property of the hardware, and none of them may change a cycle count.
+#
+# The prefix is replay. rather than sm. because these are the driver's and not
+# the SM's, and the key space is partitioned by prefix: a file that shipped both
+# would make one plan's default reachable by the other plan's sweep.
+
+# One batch of events, with the two side arrays of spec-01 section 3.7 that the
+# events index. The reader fills all three and stops at whichever capacity is
+# reached first, so a small address array does not lose addresses -- it makes
+# batches shorter. The addresses are sized at two per event rather than at the
+# 32 lanes a fully divergent access reaches, because a batch that stopped on the
+# address array every time would cost one reader call per few events and a batch
+# sized for the worst case would hold 4 MiB for a corpus that never reaches it.
+replay.batch.events = 4096
+replay.batch.addresses = 8192
+replay.batch.operands = 1024
+
+# The supply budget, in rows delivered to the SM and not yet issued. It bounds
+# the per-warp streams, which have no bound of their own: the SM takes what it
+# is given. Above the point where every warp always has a row to fetch it
+# changes nothing but memory, and 2048 over 48 warps is 42 rows each, which is
+# fourteen times the three-entry instruction buffer.
+replay.supply.rows_ahead = 2048

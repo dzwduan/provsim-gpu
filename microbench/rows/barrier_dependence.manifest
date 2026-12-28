@@ -1,0 +1,51 @@
+# Dependence through the barriers, spec-04 section 5.4 with spec-05 section 4.
+#
+# The expected values are two rows of the Ampere latency table spec-05 section 4
+# quotes: a shared 32-bit load with a regular address register releases RAW at 24
+# cycles, and a global 64-bit load with a regular address register at 34. They
+# are paper-quoted on both architectures because the paper took them on neither
+# of this project's machines, and the bound is none because the table prints
+# integers and no dispersion.
+#
+# a800 is an Ampere part and the table is an Ampere measurement, so the sm_80 run
+# is what says the instrument is reading the barrier release and not something
+# beside it. The sm_89 run of the same two points is the measurement spec-05
+# section 4 asks for in its last paragraph, where it states that every latency in
+# that model carries ampere-measured until spec-07 has re-measured it on the
+# correlation target.
+
+row.name = dependence through the barriers
+row.entry = barrier_dependence
+row.mechanism = a variable-latency instruction carries no stall count, so its consumer waits on the dependence counter the compiler assigned it, and a chain of loads whose address is the previous load's returned value issues at the rate that counter is released
+row.spec = spec-04 section 5.4 with spec-05 section 4
+row.unit = cycles per dependent load issued by one warp
+row.expected.kind = declared
+row.expected.source = spec-05 section 4, the Ampere RAW column for a 32-bit shared load and a 64-bit global load with regular address registers
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = barrier_dependence_shared_32, barrier_dependence_global_64
+
+launch.point.barrier_dependence_shared_32.threads = 32
+launch.point.barrier_dependence_shared_32.label = 32-bit shared load chase
+launch.point.barrier_dependence_shared_32.sm_80.instructions = 36
+launch.point.barrier_dependence_shared_32.sm_80.expected = 24
+launch.point.barrier_dependence_shared_32.sm_80.expected.provenance = paper-quoted
+launch.point.barrier_dependence_shared_32.sm_80.expected.bound = none
+launch.point.barrier_dependence_shared_32.sm_89.instructions = 36
+launch.point.barrier_dependence_shared_32.sm_89.expected = 24
+launch.point.barrier_dependence_shared_32.sm_89.expected.provenance = paper-quoted
+launch.point.barrier_dependence_shared_32.sm_89.expected.bound = none
+
+launch.point.barrier_dependence_global_64.threads = 32
+launch.point.barrier_dependence_global_64.label = 64-bit global load chase in L1
+launch.point.barrier_dependence_global_64.sm_80.instructions = 36
+launch.point.barrier_dependence_global_64.sm_80.expected = 34
+launch.point.barrier_dependence_global_64.sm_80.expected.provenance = paper-quoted
+launch.point.barrier_dependence_global_64.sm_80.expected.bound = none
+launch.point.barrier_dependence_global_64.sm_89.instructions = 36
+launch.point.barrier_dependence_global_64.sm_89.expected = 34
+launch.point.barrier_dependence_global_64.sm_89.expected.provenance = paper-quoted
+launch.point.barrier_dependence_global_64.sm_89.expected.bound = none

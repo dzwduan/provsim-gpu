@@ -1,0 +1,142 @@
+# The spin loop, spec-04 section 10.4.
+#
+# include/model/sm_spinloop.h replays the iteration count a trace recorded, or
+# decides the exit from the simulated hierarchy. Either way the count is a wait
+# divided by a period, and the period is the only one of the three a
+# microbenchmark can put a number on: the harness's value is cycles over the
+# operations the region reports, and the operations here are the iterations
+# themselves, so the count is the divisor and cannot also be the quotient.
+#
+# The row states the wait in the loop's own periods to make the count exact
+# anyway. The producer runs K iterations of the identical loop and then
+# releases, so a waiting warp runs K plus the one or two iterations it takes to
+# see the store, on any part, whatever the period turns out to be:
+#
+#     point       producer's delay   a waiting warp's iterations
+#     wait_k32    32 iterations      33 to 34
+#     wait_k128   128 iterations     129 to 130
+#     body_k128   128 iterations     129 to 130
+#
+# What the points read is the period, and what the three of them say is that the
+# period is a property of the loop rather than of the wait or of the poll:
+#
+#     wait_k32 and wait_k128    equal, four times the wait through the same loop
+#     body_k128                 higher by its body, which the address depends on
+#
+# The expected value is what this project's model predicts for that loop, and it
+# is a prediction about a device-scope poll made by a memory model that has no
+# device-scope term:
+#
+#     poll load, dependent use    32   memory.latency.global.load.32.regular.raw
+#     exit test                    4   sm.pipe.alu.latency
+#     back edge                    4   sm.pipe.branch.latency
+#                                 --
+#     wait_k32, wait_k128         40
+#
+#     16 dependent FFMA           64   16 * sm.pipe.fma.latency
+#     the address off the chain    8   a shift and an add, sm.pipe.alu.latency
+#     the loop above              40
+#                                 ---
+#     body_k128                   112
+#
+# memory.kind is fixed_latency and that table row is an L1 hit, which is the
+# only latency the model has for a global load. The poll here cannot hit in the
+# SM's own L1 -- a load that could would never observe a store made on another
+# SM, which is what ld.relaxed.gpu is for -- so the measurement is of a level
+# the model does not separate, and the two numbers are expected to differ by
+# more than a correction.
+#
+# What the three points read, and what the row concludes.
+#
+#                  a800 (sm_80)   4090d (sm_89)
+#     wait_k32       379.065        282.261
+#     wait_k128      378.081        279.074
+#     body_k128      456.830        359.113
+#     the body        78.765         80.039
+#
+# The period does not depend on the wait. Four times the iterations through the
+# same loop reads the same number to 0.3 per cent on a800 and 1.1 per cent on
+# 4090d, and the small excess at 32 is the region's one-time cost spread over
+# fewer iterations: P + C / N through the two points is P = 377.7 with C = 44 on
+# a800 and P = 281.2 with C = 141 on 4090d.
+#
+# The body raises the period by its own serial cost and by the same amount on
+# both parts: 78.8 and 80.0 for a chain of 16 dependent FFMA at the 4.141 both
+# hosts measure in microbench/rows/alu_latency, which is 66.3, plus the shift
+# and the wide multiply-add that turn the chain's result into the poll address.
+# That is the sm_80 check on the instrument, and it is independent of the model:
+# the delta is predicted from a number already measured on that host. That the
+# two parts agree on it to 1.6 per cent while their periods differ by 97 cycles
+# is what says the row measures a loop period and not a fixed poll cadence --
+# the body is the part of the period the SM owns, and it is the same SM design
+# on both.
+#
+# The period itself is new and it is a finding rather than a retag. Nothing in
+# config/ carries a device-scope or L2 term: memory.kind = fixed_latency has one
+# global load latency, the 32 above, which is an L1 hit, so the model predicts
+# 40 for a loop that costs 378 and 281. Adding the term is a change to what
+# spec-05 section 4 models rather than a value to overwrite, so both numbers
+# stand and the coordinator decides. Until then the operand-driven policy of
+# spec-04 section 10.4 will leave a spin loop after roughly nine times the
+# iterations the hardware needed for the same wait.
+#
+# The dispersion is wide on one host and not on the other, which is itself a
+# result. Across the fifteen repetitions the spread is 136, 141 and 121 cycles
+# on a800 against 1.4, 0.9 and 0.9 on 4090d. It is not the clock: no repetition
+# was discarded on either host, and two independent runs of wait_k32 on a800 --
+# different launches, different placements -- read 379.174 and 379.065. What
+# changes between repetitions is which SMs a group lands on and where its flag's
+# line lives relative to them, so a part whose L2 is one uniform structure reads
+# the same number every time and a part whose L2 is not does not. The median
+# over the grid is what the harness reports and it is stable on both.
+
+row.name = the spin loop
+row.entry = spinloop
+row.mechanism = a warp waiting on another CTA's device-scope release polls until the store is observable, so the iterations it runs are the wait divided by the period of its poll loop and the period is the loop's own serial cost
+row.spec = spec-04 section 10.4
+row.unit = cycles per iteration of a device-scope poll loop
+row.expected.kind = declared
+row.expected.source = the poll load's dependent-use latency from memory.latency.global.load.32.regular.raw, plus the exit test at sm.pipe.alu.latency and the back edge at sm.pipe.branch.latency, plus the poll body's dependent chain and the address it feeds where the point carries one
+
+residency.reservation = none
+residency.expect = co-resident
+residency.exception = the mechanism is one CTA observing a store another CTA made, so a single resident CTA has nobody to wait for and the row would time a loop that no release ever ends; every other row in the set fails on a second CTA because a co-tenant competes for the structure it measures, and this one fails without it
+
+launch.blocks_per_sm = 4
+launch.points = spinloop_wait_k32, spinloop_wait_k128, spinloop_body_k128
+
+launch.point.spinloop_wait_k32.threads = 32
+launch.point.spinloop_wait_k32.label = the producer polls 32 times before releasing
+launch.point.spinloop_wait_k32.sm_80.instructions = 33
+launch.point.spinloop_wait_k32.sm_80.expected = 40
+launch.point.spinloop_wait_k32.sm_80.expected.provenance = sass-derived
+launch.point.spinloop_wait_k32.sm_80.expected.bound = none
+# CUDA 12.6 lowers the release reduction through one elected active lane. The
+# repeated poll loop is unchanged; the seven extra instructions are in the
+# producer's one-time release path. The previous CUDA 12.8 build emitted 32.
+launch.point.spinloop_wait_k32.sm_89.instructions = 39
+launch.point.spinloop_wait_k32.sm_89.expected = 40
+launch.point.spinloop_wait_k32.sm_89.expected.provenance = sass-derived
+launch.point.spinloop_wait_k32.sm_89.expected.bound = none
+
+launch.point.spinloop_wait_k128.threads = 32
+launch.point.spinloop_wait_k128.label = the producer polls 128 times before releasing
+launch.point.spinloop_wait_k128.sm_80.instructions = 33
+launch.point.spinloop_wait_k128.sm_80.expected = 40
+launch.point.spinloop_wait_k128.sm_80.expected.provenance = sass-derived
+launch.point.spinloop_wait_k128.sm_80.expected.bound = none
+launch.point.spinloop_wait_k128.sm_89.instructions = 39
+launch.point.spinloop_wait_k128.sm_89.expected = 40
+launch.point.spinloop_wait_k128.sm_89.expected.provenance = sass-derived
+launch.point.spinloop_wait_k128.sm_89.expected.bound = none
+
+launch.point.spinloop_body_k128.threads = 32
+launch.point.spinloop_body_k128.label = 128 iterations, 16 dependent FFMA in the poll body
+launch.point.spinloop_body_k128.sm_80.instructions = 66
+launch.point.spinloop_body_k128.sm_80.expected = 112
+launch.point.spinloop_body_k128.sm_80.expected.provenance = sass-derived
+launch.point.spinloop_body_k128.sm_80.expected.bound = none
+launch.point.spinloop_body_k128.sm_89.instructions = 73
+launch.point.spinloop_body_k128.sm_89.expected = 112
+launch.point.spinloop_body_k128.sm_89.expected.provenance = sass-derived
+launch.point.spinloop_body_k128.sm_89.expected.bound = none

@@ -1,0 +1,100 @@
+# The register file's banks, spec-04 section 7.
+#
+# Two banks, one read port each, and the bank of a register is its index modulo
+# two. The expected value of a point is what the busiest bank owes one
+# instruction, floored by the pipe's acceptance interval, which is 2.079 on sm_80
+# and 1.110 on sm_89. What a bank owes depends on how a read is counted, and the
+# three points are chosen so that the two ways of counting it separate:
+#
+#                                busiest bank          declared     per register
+#     point            operands  per position  per reg  sm_80 sm_89  sm_80 sm_89
+#     one_register     R, R, R   3             1        3     3      2.08  1.11
+#     two_registers    M, R, R   2             1        2     2      2.08  1.11
+#     three_registers  M, R, A   2             2        2     2      2     2
+#
+# spec-04 section 7 as implemented charges a port cycle per operand position, so
+# a register named at three positions costs three reads on one bank. A file that
+# read the bank once and drove every position from that read costs one. The
+# declared column is the first rule, which is the one the model ships; the last
+# column is what the second rule predicts on the two parts. They differ on the
+# first point on both hosts, 3 against 2 on Ampere and 3 against 1.11 on the
+# correlation target, and on the second point on the correlation target alone,
+# where the accumulator standing at two positions is the whole difference between
+# 2 and 1.11.
+#
+# The third point is where the two rules agree and the bank count does not. Three
+# distinct registers over two banks always put two in one bank, whatever ptxas
+# allocates; over four banks these registers mostly land three to a bank each.
+# So on sm_89 a two-bank file holds this point above the interval and a four-bank
+# file would leave it at the interval, and the point is the one that says which.
+#
+# The busiest-bank columns are not a prediction. They are read off the register
+# numbers in the region listing stored with this measurement: ptxas put the
+# two-register point's multiplier and accumulator in different banks in all 128
+# rows, so counting positions gives that point a 2-1 split and counting registers
+# gives it 1-1, and it put the three-register point's three registers on a 2-1
+# split in all 128 rows, where the two rules agree. That is the modulo-two rule
+# applied to the registers ptxas happened to pick, and the listing is in the
+# record so the reading can be checked.
+#
+# No operand of any point is delivered from the reuse structure. The one- and
+# two-register points carry no reuse flag on either part; the three-register
+# point carries none on sm_80 and 15 in 128 on sm_89, and each of those 15 holds
+# a register that the row after it does not read at that position, which is the
+# condition for a hit, so all three points reach the file with every operand.
+#
+# The tag follows which term binds. Where the bank count is what the number comes
+# from it is sass-derived, because the register numbers came from the listing;
+# where the measured interval binds or agrees, it is that measurement's tag.
+#
+# No point here can use the register file cache: the eight chains carry a
+# multiplier and an addend each, so no two adjacent instructions present the same
+# register at the same operand position and ptxas has almost no reuse flag to
+# set. The row beside this one sweeps that flag instead.
+
+row.name = register file bank conflict
+row.entry = rf_bank_conflict
+row.mechanism = the two banks of the register file have one read port each, so the source operands of one instruction that fall in the same bank are read one after another and the instruction stream is spaced by the busiest bank
+row.spec = spec-04 section 7
+row.unit = cycles per FFMA issued by one warp with no dependence and no operand reuse
+row.expected.kind = declared
+row.expected.source = spec-04 section 7's two banks of one read port each, applied to the register numbers in this row's own region listing, floored by the FMA pipe interval microbench/rows/alu_throughput measures on each part
+
+residency.reservation = exclusive
+residency.expect = one-cta
+
+launch.blocks_per_sm = 2
+launch.points = rf_bank_one_register, rf_bank_two_registers, rf_bank_three_registers
+
+launch.point.rf_bank_one_register.threads = 32
+launch.point.rf_bank_one_register.label = one register in three operand positions
+launch.point.rf_bank_one_register.sm_80.instructions = 139
+launch.point.rf_bank_one_register.sm_80.expected = 3
+launch.point.rf_bank_one_register.sm_80.expected.provenance = sass-derived
+launch.point.rf_bank_one_register.sm_80.expected.bound = none
+launch.point.rf_bank_one_register.sm_89.instructions = 139
+launch.point.rf_bank_one_register.sm_89.expected = 3
+launch.point.rf_bank_one_register.sm_89.expected.provenance = sass-derived
+launch.point.rf_bank_one_register.sm_89.expected.bound = none
+
+launch.point.rf_bank_two_registers.threads = 32
+launch.point.rf_bank_two_registers.label = two registers, the accumulator twice
+launch.point.rf_bank_two_registers.sm_80.instructions = 146
+launch.point.rf_bank_two_registers.sm_80.expected = 2.08
+launch.point.rf_bank_two_registers.sm_80.expected.provenance = ampere-measured
+launch.point.rf_bank_two_registers.sm_80.expected.bound = none
+launch.point.rf_bank_two_registers.sm_89.instructions = 146
+launch.point.rf_bank_two_registers.sm_89.expected = 2
+launch.point.rf_bank_two_registers.sm_89.expected.provenance = sass-derived
+launch.point.rf_bank_two_registers.sm_89.expected.bound = none
+
+launch.point.rf_bank_three_registers.threads = 32
+launch.point.rf_bank_three_registers.label = three registers, one per position
+launch.point.rf_bank_three_registers.sm_80.instructions = 154
+launch.point.rf_bank_three_registers.sm_80.expected = 2.08
+launch.point.rf_bank_three_registers.sm_80.expected.provenance = ampere-measured
+launch.point.rf_bank_three_registers.sm_80.expected.bound = none
+launch.point.rf_bank_three_registers.sm_89.instructions = 154
+launch.point.rf_bank_three_registers.sm_89.expected = 2
+launch.point.rf_bank_three_registers.sm_89.expected.provenance = sass-derived
+launch.point.rf_bank_three_registers.sm_89.expected.bound = none

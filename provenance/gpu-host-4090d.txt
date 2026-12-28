@@ -1,0 +1,15 @@
+# Recorded by scripts/build-and-test.sh on the machine named below.
+# Every value is observed on that machine; none is assumed.
+# Written after the build and before the test phase, because a test
+# reads this record; see that script's header for why.
+machine-role: remote-gpu-host
+host-identity: ada-d.example
+operating-system: Linux 6.14.0-37-generic x86_64
+compiler-identity: GNU
+compiler-version: 11.4.0
+compiler-path: /usr/bin/c++
+cmake-version: 3.22.1
+build-type: Release
+recorded-at: 2026-08-14T05:22:59Z
+configure-status: 0
+build-status: 0

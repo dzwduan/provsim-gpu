@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "rtx4090-sm89-inference",
+  "target": {
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "compute_capability": "8.9",
+    "sm_count": 128,
+    "device": 0
+  },
+  "model_target": {
+    "sku": "rtx4090",
+    "compute_capability": 89,
+    "sm_count": 128
+  },
+  "toolchain": {
+    "default_cuda_version": "12.6",
+    "nvbit_version": "1.8"
+  },
+  "simulation": {
+    "reader": "v2",
+    "full_gpu": true,
+    "trace_writer_config": "config/trace_v2_stage5.txt",
+    "config_files": [
+      "config/trace_reader.txt",
+      "config/target_rtx4090.txt",
+      "config/memory_structure.txt",
+      "config/memory_latency.txt",
+      "config/sm_core.txt",
+      "config/sm_replay.txt",
+      "config/tensor_pipe.txt",
+      "config/run_sm89_full_gpu.txt",
+      "config/run_model_workloads.txt"
+    ]
+  }
+}

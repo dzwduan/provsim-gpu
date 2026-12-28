@@ -1,0 +1,19 @@
+Fatbin elf code:
+================
+arch = sm_89
+
+	code for sm_89
+		Function : cta_mapping_probe
+		/*0070*/                   S2R R9, SR_CTAID.Y ;
+		/*0080*/                   S2R R12, SR_CTAID.Z ;
+		/*0090*/                   S2R R8, SR_CTAID.X ;
+		/*0140*/                   ATOMG.E.ADD.STRONG.GPU PT, R15, [R6.64], R15 ;
+		/*0150*/                   S2R R13, SR_VIRTUALSMID ;
+		/*0160*/                   CS2R R6, SR_GLOBALTIMERLO ;
+		/*01e0*/                   BAR.SYNC.DEFER_BLOCKING 0x0 ;
+		/*03a0*/                   BAR.SYNC.DEFER_BLOCKING 0x0 ;
+		/*0400*/                   S2R R12, SR_VIRTUALSMID ;
+		/*0410*/                   CS2R R6, SR_GLOBALTIMERLO ;
+
+		Function : another_kernel
+		/*0000*/                   EXIT ;
