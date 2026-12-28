@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -711,13 +712,32 @@ class FrameDecodeOutput {
 
     CompactAddressShape shape = {};
     CompactAddressValues values = {};
-    if (lanes_are_mask && reserved_bytes_are_zero && uniform_allocation &&
-        affine_offsets) {
+    const bool masked = lanes_are_mask && reserved_bytes_are_zero && uniform_allocation;
+    std::uint64_t base = 0;
+    bool relative = false;
+    if (masked && !affine_offsets) {
+      const auto bounds = std::minmax_element(
+          elements.begin(), elements.end(), [](const AddressElement& a, const AddressElement& b) {
+            return a.offset < b.offset;
+          });
+      base = bounds.first->offset;
+      relative = bounds.second->offset - base <= std::numeric_limits<std::uint32_t>::max();
+    }
+    if (masked && (affine_offsets || relative)) {
       shape.lane_mask = lane_mask;
       shape.allocation_id = allocation;
-      shape.representation = kCompactAddressAffine;
-      values.primary = elements[0].offset;
-      values.stride = stride;
+      if (affine_offsets) {
+        shape.representation = kCompactAddressAffine;
+        values.primary = elements[0].offset;
+        values.stride_or_base = stride;
+      } else {
+        shape.representation = kCompactAddressRelative32;
+        values.primary = compact_->relative_offsets.size();
+        values.stride_or_base = base;
+        for (const auto& element : elements) {
+          compact_->relative_offsets.push_back(static_cast<std::uint32_t>(element.offset - base));
+        }
+      }
     } else {
       shape.representation = kCompactAddressExplicit;
       values.primary = compact_->explicit_lanes.size();
@@ -2330,6 +2350,7 @@ CompactDecodedFrame::CompactDecodedFrame()
       records(),
       address_shapes(),
       address_values(),
+      relative_offsets(),
       explicit_lanes(),
       explicit_reserved(),
       explicit_allocations(),
@@ -2339,6 +2360,7 @@ std::uint64_t CompactDecodedFrame::decoded_bytes() const {
   return records.size() +
          address_shapes.size() * sizeof(CompactAddressShape) +
          address_values.size() * sizeof(CompactAddressValues) +
+         relative_offsets.size() * sizeof(std::uint32_t) +
          explicit_lanes.size() * sizeof(std::uint8_t) +
          explicit_reserved.size() * sizeof(std::uint8_t) +
          explicit_allocations.size() * sizeof(std::uint16_t) +
