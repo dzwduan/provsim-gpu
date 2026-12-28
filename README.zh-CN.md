@@ -6,6 +6,26 @@ ProvSim（Provenance-aware GPU Simulator）是一款单线程、轨迹驱动的 
 
 **构建、测试和回放下面的示例都无需 CUDA 或 GPU。** 采集新轨迹时才需要 NVIDIA GPU、CUDA 和 NVBit。
 
+## 运行速度与模拟精度
+
+在 2026 年 8 月 23 日的测试中，ProvSim 相对 Accel-Sim 的**几何平均加速比约为 17 倍**。测试覆盖 5 个 Rodinia 应用，以及 GPT-2 和 BERT 的部分内核。加速比最低为 6.63 倍（GPT-2 的前两个内核），最高为 59.81 倍（Rodinia LUD）。
+
+两个模拟器在同一台主机上依次运行，各自采集轨迹。表中耗时仅统计模拟回放的实际用时，不含轨迹采集和后处理。加速比为 Accel-Sim 耗时除以 ProvSim 耗时。
+
+| 工作负载 | ProvSim（秒） | Accel-Sim（秒） | 加速比 | ProvSim MAPE | Accel-Sim MAPE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rodinia BFS | 0.46 | 9.70 | 21.09× | 5.66% | 33.03% |
+| Rodinia Hotspot | 2.80 | 20.14 | 7.19× | 6.33% | 10.62% |
+| Rodinia LUD | 0.16 | 9.57 | 59.81× | 4.20% | 19.94% |
+| Rodinia NW | 0.17 | 8.05 | 47.35× | 4.57% | 2.21% |
+| Rodinia Pathfinder | 0.10 | 2.31 | 23.10× | 6.36% | 36.26% |
+| GPT-2 124M BF16（前 2 个内核） | 0.27 | 1.79 | 6.63× | 12.24% | 14.58% |
+| BERT 注意力（3 个内核） | 46.50 | 322.26 | 6.93× | 37.43% | 124.55% |
+
+MAPE 以 RTX 4090 实测周期数为基准，按每次内核启动计算模拟周期数的绝对百分比误差，再取平均值。**Accel-Sim 使用 RTX 3070 的时序配置**，通过本地修改支持 `sm_89` 轨迹。两者模拟的 GPU 型号不同，解读精度差异时需考虑这一限制。
+
+以上数据来自 ProvSim（当时名为 `nvarchsim`，基于 `ec373fe`）与 Accel-Sim（基于 `e6dae74`）的历史版本。测试环境及工作负载范围详见[对比报告](docs/validation/accelsim-comparison-rtx4090-20260823.md)和[逐项数据](docs/validation/accelsim-comparison-rtx4090-20260823.csv)。
+
 ## 快速开始
 
 请在仓库根目录执行命令。核心组件需要支持 C++17 的编译器、CMake 3.22 及以上版本、Python 3.9 及以上版本、Bash，以及 LZ4 和 zstd 的开发库。

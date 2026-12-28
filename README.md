@@ -12,6 +12,38 @@ from assumptions in a run.
 **You can build, test and replay the example without CUDA or a GPU.** Collecting
 new traces requires an NVIDIA GPU, CUDA and NVBit.
 
+## Performance and accuracy
+
+In the August 23, 2026 benchmark, ProvSim achieved a **geometric mean speedup
+of about 17×** over Accel-Sim across five Rodinia applications and selected
+kernels from GPT-2 and BERT. Speedup ranged from 6.63× for the first two
+GPT-2 kernels to 59.81× for Rodinia LUD.
+
+Both simulators ran one at a time on the same host, each using its own traces.
+Times measure replay wall time and exclude trace collection and post-processing.
+Speedup is Accel-Sim time divided by ProvSim time.
+
+| Workload | ProvSim (s) | Accel-Sim (s) | Speedup | ProvSim MAPE | Accel-Sim MAPE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rodinia BFS | 0.46 | 9.70 | 21.09× | 5.66% | 33.03% |
+| Rodinia Hotspot | 2.80 | 20.14 | 7.19× | 6.33% | 10.62% |
+| Rodinia LUD | 0.16 | 9.57 | 59.81× | 4.20% | 19.94% |
+| Rodinia NW | 0.17 | 8.05 | 47.35× | 4.57% | 2.21% |
+| Rodinia Pathfinder | 0.10 | 2.31 | 23.10× | 6.36% | 36.26% |
+| GPT-2 124M BF16 (first 2 kernels) | 0.27 | 1.79 | 6.63× | 12.24% | 14.58% |
+| BERT attention (3 kernels) | 46.50 | 322.26 | 6.93× | 37.43% | 124.55% |
+
+MAPE is the mean absolute percentage error in simulated cycles per kernel
+launch against RTX 4090 measurements. **Accel-Sim used its RTX 3070 timing
+configuration** with local support for `sm_89` traces. This limits the accuracy
+comparison because the two simulators modeled different GPUs.
+
+These results cover historical builds of ProvSim (then `nvarchsim`, based on
+`ec373fe`) and Accel-Sim (based on `e6dae74`). See the
+[benchmark report](docs/validation/accelsim-comparison-rtx4090-20260823.md)
+and [per-workload data](docs/validation/accelsim-comparison-rtx4090-20260823.csv)
+for the test setup and workload coverage.
+
 ## Quick start
 
 Run the commands from the repository root. The core requires a C++17 compiler,
