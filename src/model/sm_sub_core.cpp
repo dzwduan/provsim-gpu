@@ -11,6 +11,29 @@ namespace {
 
 constexpr std::uint32_t kOpcodeBra = 7;
 
+// A single cycle normally expires at a time. Take ownership of its storage
+// before processing entries, which can enqueue their next transition. A retry
+// can put older entries behind newer ones, even within a single bucket.
+template <typename Entry>
+std::vector<Entry> take_due(
+    std::map<engine::Cycle, std::vector<Entry>>& queue, engine::Cycle now) {
+  std::vector<Entry> due;
+  if (queue.empty() || queue.begin()->first > now) return due;
+  due.swap(queue.begin()->second);
+  queue.erase(queue.begin());
+  while (!queue.empty() && queue.begin()->first <= now) {
+    const auto& bucket = queue.begin()->second;
+    due.insert(due.end(), bucket.begin(), bucket.end());
+    queue.erase(queue.begin());
+  }
+  if (due.size() > 1) {
+    std::sort(due.begin(), due.end(), [](const Entry& a, const Entry& b) {
+      return a.sequence < b.sequence;
+    });
+  }
+  return due;
+}
+
 bool is_fixed_latency(const trace::StaticInstruction& row) {
   return row.klass == trace::InstructionClass::FixedLatency;
 }
@@ -467,16 +490,7 @@ void SubCore::retire(engine::Cycle now) {
   // spec-04 section 8: when a load and a fixed-latency instruction would write
   // back in the same cycle the load is delayed by one, so the fixed-latency
   // results are taken first and a variable-latency result that collides moves.
-  std::vector<InFlight> due;
-  while (!execution_due_.empty() && execution_due_.begin()->first <= now) {
-    const std::vector<InFlight>& bucket = execution_due_.begin()->second;
-    due.insert(due.end(), bucket.begin(), bucket.end());
-    execution_due_.erase(execution_due_.begin());
-  }
-  std::sort(due.begin(), due.end(),
-            [](const InFlight& left, const InFlight& right) {
-              return left.sequence < right.sequence;
-            });
+  const auto due = take_due(execution_due_, now);
   bool fixed_wrote = false;
   for (std::size_t i = 0; i < due.size(); ++i) {
     inflight_records_visited_ += 1;
@@ -518,17 +532,7 @@ void SubCore::retire(engine::Cycle now) {
   // result whose write-back cycle a fixed-latency result already took moves to
   // the next cycle, and it moves again if that cycle is taken too, which is
   // what one write port does rather than a bound to give up at.
-  std::vector<PendingCompletion> due_completions;
-  while (!completion_due_.empty() && completion_due_.begin()->first <= now) {
-    const std::vector<PendingCompletion>& bucket =
-        completion_due_.begin()->second;
-    due_completions.insert(due_completions.end(), bucket.begin(), bucket.end());
-    completion_due_.erase(completion_due_.begin());
-  }
-  std::sort(due_completions.begin(), due_completions.end(),
-            [](const PendingCompletion& left, const PendingCompletion& right) {
-              return left.sequence < right.sequence;
-            });
+  const auto due_completions = take_due(completion_due_, now);
   for (std::size_t i = 0; i < due_completions.size(); ++i) {
     completion_records_visited_ += 1;
     PendingCompletion pending = due_completions[i];
