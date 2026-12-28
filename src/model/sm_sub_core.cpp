@@ -1,6 +1,7 @@
 #include "model/sm_sub_core.h"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 #include "support/diagnostic.h"
@@ -330,6 +331,24 @@ bool SubCore::busy() const {
   return false;
 }
 
+engine::Cycle SubCore::next_local_tick(engine::Cycle now) const {
+  // The parent SM still arbitrates shared ports every cycle. Keep contenders
+  // runnable, including FP64 users whose pipe can change in a sibling's tick.
+  if ((issue_eligible_mask_ | shared_pipe_user_mask_ | fetch_candidate_mask_ |
+       decode_ready_mask_ | spinloop_candidate_mask_) != 0 ||
+      spinloops_.has_active_regions() || !memory_queue_.empty()) {
+    return 0;
+  }
+  engine::Cycle next = std::numeric_limits<engine::Cycle>::max();
+  if (next_issue_recheck_ != 0) next = next_issue_recheck_;
+  if (decode_pending_mask_ != 0) next = std::min(next, next_decode_ready_);
+  engine::Cycle execution = 0;
+  if (next_execution_transition_after(now, &execution)) {
+    next = std::min(next, execution);
+  }
+  return next;
+}
+
 void SubCore::tick(engine::Cycle now) {
   last_memory_admission_.accepted = true;
   last_memory_admission_.block = MemoryAdmissionBlock::None;
@@ -352,6 +371,7 @@ void SubCore::tick(engine::Cycle now) {
   // Last, and after issue on purpose: the increment Control made this cycle is
   // not visible to this cycle's issue decision.
   apply_control();
+  next_tick_ = (control_.occupied || issue_dirty_mask_ != 0) ? 0 : next_local_tick(now);
 }
 
 bool SubCore::internal_transition_pending() const {
@@ -551,6 +571,7 @@ void SubCore::on_completion(engine::Cycle now, const OutstandingAccess& access) 
   // more than a fixed-latency one. The extra is charged here, where the result
   // arrives, rather than at issue, where the latency is not yet known.
   pending.due = now + context_.parameters->variable_latency_writeback_extra;
+  next_tick_ = std::min(next_tick_, pending.due);
   pending.sequence = next_completion_sequence_++;
   pending.access = access;
   completion_due_[pending.due].push_back(pending);

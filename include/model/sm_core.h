@@ -200,6 +200,8 @@ class SmPipeline {
   std::uint64_t issue_row_cache_hits() const;
   std::uint64_t issue_row_cache_misses() const;
   std::uint64_t issue_cycles() const;
+  // Host work avoided while the parent SM was still running.
+  std::uint64_t skipped_sub_core_ticks() const;
   std::uint64_t issue_slot_reclassifications() const;
   std::uint64_t issue_candidate_materializations() const;
   std::uint64_t fetch_candidate_materializations() const;

@@ -154,6 +154,25 @@ class SubCore {
   // is shared and the winner cannot be decided from one sub-core's view.
   bool wants_memory_port(engine::Cycle now) const;
 
+  // Test at this sub-core's turn: a sibling may have just released a CTA
+  // barrier. New trace supply can also make the front end runnable early.
+  // Whole-SM sleep has its own accounting. Only charge ticks the SM delivered.
+  bool skip_idle_tick(engine::Cycle now) {
+    if (now >= next_tick_ ||
+        (issue_dirty_mask_ | fetch_candidate_mask_ | spinloop_candidate_mask_) != 0) {
+      return false;
+    }
+    // A queued request prevents sleep, so admission remains idle.
+    last_memory_admission_.ready_cycle = now;
+    ++skipped_ticks_;
+    ++issue_cycles_;
+    ++issue_class_account_run_length_;
+    if (issue_active_mask_ != 0) {
+      context_.stats->count(SmStats::kIssueCyclesNoEligibleWarp);
+    }
+    return true;
+  }
+
   // One cycle of the whole sub-core, stages in reverse pipeline order so that
   // nothing advances twice in one cycle.
   void tick(engine::Cycle now);
@@ -197,6 +216,7 @@ class SubCore {
   std::uint64_t issue_row_cache_hits() const { return issue_row_cache_hits_; }
   std::uint64_t issue_row_cache_misses() const { return issue_row_cache_misses_; }
   std::uint64_t issue_cycles() const { return issue_cycles_; }
+  std::uint64_t skipped_ticks() const { return skipped_ticks_; }
   std::uint64_t issue_slot_reclassifications() const {
     return issue_slot_reclassifications_;
   }
@@ -302,6 +322,7 @@ class SubCore {
     bool recheck_warp_timer;
   };
 
+  engine::Cycle next_local_tick(engine::Cycle now) const;
   void retire(engine::Cycle now);
   void memory(engine::Cycle now);
   void advance_control(engine::Cycle now);
@@ -403,6 +424,10 @@ class SubCore {
   std::uint64_t issue_recheck_mask_;  // slots with an outstanding timer
   engine::Cycle next_issue_recheck_;
   bool next_issue_recheck_warp_timer_;
+  // Zero keeps the pipeline runnable. A future deadline can be interrupted
+  // by a CTA barrier notification, new trace supply, or a memory completion.
+  engine::Cycle next_tick_ = 0;
+  std::uint64_t skipped_ticks_ = 0;
   std::uint64_t issue_cycles_;
   std::uint64_t issue_slot_reclassifications_;
   std::uint64_t issue_candidate_materializations_;

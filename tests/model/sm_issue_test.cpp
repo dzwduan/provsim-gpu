@@ -137,6 +137,44 @@ void sub_core_assignment_and_issue_rate(Failures& failures) {
   NVARCHSIM_CHECK(failures, pipeline.resident_warps() == 0);
 }
 
+void trace_supply_wakes_a_waiting_sub_core(Failures& failures) {
+  Program program;
+  const std::uint32_t body = program.add(arithmetic(kOpcodeFfma, 1));
+  SmPipeline pipeline;
+  FixedLatencyEnvironment environment(200, 64);
+  if (!configure(failures, &pipeline, &environment, "zero_cost", {})) return;
+  pipeline.set_static_tables(&program.tables());
+
+  // All four sub-cores have residents but no local event to wake them. Their
+  // blocked cycles must still be counted when the SM receives a tick.
+  for (std::uint32_t w = 0; w < 4; ++w) {
+    NVARCHSIM_CHECK(failures, pipeline.launch_warp(w, w));
+  }
+  for (Cycle now = 0; now < 8; ++now) {
+    nvarchsim::model_test::step(&pipeline, &environment, now);
+  }
+  pipeline.finalize_statistics();
+  NVARCHSIM_CHECK(failures, pipeline.skipped_sub_core_ticks() == 4 * 7);
+  NVARCHSIM_CHECK(failures, pipeline.issue_cycles() == 4 * 8);
+  NVARCHSIM_CHECK(failures, pipeline.stats().value(SmStats::kBlockedBufferEmpty) == 4 * 8);
+  NVARCHSIM_CHECK(failures,
+                  pipeline.stats().value(SmStats::kIssueCyclesNoEligibleWarp) == 4 * 8);
+
+  // Only new supply wakes slot 2. Do not send end_of_stream until it issues.
+  NVARCHSIM_CHECK(failures, pipeline.supply(2, dynamic_row(program.row(body), body, 0)));
+  Cycle now = 8;
+  while (now < 2000 && pipeline.stats().value(SmStats::kIssuedInstructions) == 0) {
+    nvarchsim::model_test::step(&pipeline, &environment, now++);
+  }
+  NVARCHSIM_CHECK(failures, pipeline.stats().value(SmStats::kIssuedSubCore2) == 1);
+  NVARCHSIM_CHECK(failures, pipeline.skipped_sub_core_ticks() >= 4 * 7 + 3 * (now - 8));
+  for (std::uint32_t w = 0; w < 4; ++w) pipeline.end_of_stream(w);
+  while (now < 3000 && pipeline.resident_warps() != 0) {
+    nvarchsim::model_test::step(&pipeline, &environment, now++);
+  }
+  NVARCHSIM_CHECK(failures, pipeline.resident_warps() == 0);
+}
+
 void pmu_issue_taxonomy_is_observational(Failures& failures) {
   // The PMU ledger must classify the row selected by Issue without changing
   // the ordinary issue total. This fixture covers one global load, one shared
@@ -931,6 +969,7 @@ int main(int argc, char** argv) {
 
   Failures failures;
   sub_core_assignment_and_issue_rate(failures);
+  trace_supply_wakes_a_waiting_sub_core(failures);
   pmu_issue_taxonomy_is_observational(failures);
   two_warps_in_one_sub_core_contend(failures);
   cggty_is_greedy_then_youngest(failures);
