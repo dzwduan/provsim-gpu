@@ -400,6 +400,7 @@ class SubCore {
   std::uint64_t memory_user_mask_[2];
   std::uint32_t issue_class_count_[static_cast<std::uint8_t>(IssueClass::Count)];
   std::uint32_t tensor_pipe_blocked_count_;
+  std::uint64_t issue_recheck_mask_;  // slots with an outstanding timer
   engine::Cycle next_issue_recheck_;
   bool next_issue_recheck_warp_timer_;
   std::uint64_t issue_cycles_;

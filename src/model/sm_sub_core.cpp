@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "support/diagnostic.h"
+#include "warp_mask.h"
 
 namespace nvarchsim {
 namespace model {
@@ -136,6 +137,7 @@ SubCore::SubCore(std::uint32_t index, const Context& context,
       memory_user_mask_(),
       issue_class_count_(),
       tensor_pipe_blocked_count_(0),
+      issue_recheck_mask_(0),
       next_issue_recheck_(0),
       next_issue_recheck_warp_timer_(false),
       issue_cycles_(0),
@@ -297,10 +299,7 @@ void SubCore::refresh_supply_wait_masks() const {
   std::uint64_t dirty = supply_wait_dirty_mask_;
   supply_wait_dirty_mask_ = 0;
   while (dirty != 0) {
-    const std::size_t local = static_cast<std::size_t>(__builtin_ctzll(dirty));
-    const std::uint64_t bit = std::uint64_t{1} << local;
-    dirty &= ~bit;
-    refresh_supply_wait_slot(local);
+    refresh_supply_wait_slot(warp_mask::pop_first(dirty));
   }
 }
 
@@ -965,6 +964,7 @@ void SubCore::remove_issue_class(std::size_t local) {
   const std::uint64_t bit = std::uint64_t{1} << local;
   const SlotIssueClass& state = issue_class_[local];
   issue_eligible_mask_ &= ~bit;
+  issue_recheck_mask_ &= ~bit;
   if (state.value != IssueClass::Inactive) {
     issue_class_count_[static_cast<std::uint8_t>(state.value)] -= 1;
   }
@@ -985,6 +985,7 @@ void SubCore::add_issue_class(std::size_t local,
                               const SlotIssueClass& state) {
   const std::uint64_t bit = std::uint64_t{1} << local;
   issue_class_[local] = state;
+  if (state.recheck_at != 0) issue_recheck_mask_ |= bit;
   if (state.value == IssueClass::Inactive) return;
   issue_class_count_[static_cast<std::uint8_t>(state.value)] += 1;
   if (state.value == IssueClass::Eligible) issue_eligible_mask_ |= bit;
@@ -1097,9 +1098,10 @@ void SubCore::classify_issue_slot(engine::Cycle now, std::size_t local) {
 
 void SubCore::release_issue_rechecks(engine::Cycle now) {
   if (next_issue_recheck_ == 0 || now < next_issue_recheck_) return;
-  for (std::size_t local = 0; local < issue_class_.size(); ++local) {
-    const engine::Cycle at = issue_class_[local].recheck_at;
-    if (at != 0 && at <= now) {
+  std::uint64_t pending = issue_recheck_mask_;
+  while (pending != 0) {
+    const std::size_t local = warp_mask::pop_first(pending);
+    if (issue_class_[local].recheck_at <= now) {
       issue_dirty_mask_ |= std::uint64_t{1} << local;
     }
   }
@@ -1108,13 +1110,13 @@ void SubCore::release_issue_rechecks(engine::Cycle now) {
 void SubCore::recompute_issue_recheck() {
   next_issue_recheck_ = 0;
   next_issue_recheck_warp_timer_ = false;
-  for (const SlotIssueClass& state : issue_class_) {
-    if (state.recheck_at != 0 &&
-        (next_issue_recheck_ == 0 || state.recheck_at < next_issue_recheck_)) {
+  std::uint64_t pending = issue_recheck_mask_;
+  while (pending != 0) {
+    const SlotIssueClass& state = issue_class_[warp_mask::pop_first(pending)];
+    if (next_issue_recheck_ == 0 || state.recheck_at < next_issue_recheck_) {
       next_issue_recheck_ = state.recheck_at;
       next_issue_recheck_warp_timer_ = state.recheck_warp_timer;
-    } else if (state.recheck_at != 0 &&
-               state.recheck_at == next_issue_recheck_) {
+    } else if (state.recheck_at == next_issue_recheck_) {
       next_issue_recheck_warp_timer_ =
           next_issue_recheck_warp_timer_ || state.recheck_warp_timer;
     }
@@ -1175,14 +1177,12 @@ void SubCore::issue(engine::Cycle now) {
   issue_cycles_ += 1;
   issue_dirty_mask_ |= shared_pipe_user_mask_;
   release_issue_rechecks(now);
-  const std::uint64_t dirty = issue_dirty_mask_;
+  std::uint64_t dirty = issue_dirty_mask_;
   issue_dirty_mask_ = 0;
   if (dirty != 0) {
     flush_issue_class_accounting();
-    for (std::size_t local = 0; local < warps_.size(); ++local) {
-      if ((dirty & (std::uint64_t{1} << local)) != 0) {
-        classify_issue_slot(now, local);
-      }
+    while (dirty != 0) {
+      classify_issue_slot(now, warp_mask::pop_first(dirty));
     }
     recompute_issue_recheck();
   }
@@ -1340,18 +1340,16 @@ std::size_t SubCore::choose_mask_slot(std::uint64_t mask) const {
       (mask & (std::uint64_t{1} << last_issued_)) != 0) {
     return last_issued_;
   }
-  for (std::size_t local = warps_.size(); local != 0; --local) {
-    if ((mask & (std::uint64_t{1} << (local - 1))) != 0) return local - 1;
-  }
-  return warps_.size();
+  return warp_mask::last(mask);
 }
 
 void SubCore::refresh_decode_ready(engine::Cycle now) {
   if (next_decode_ready_ == 0 || now < next_decode_ready_) return;
   next_decode_ready_ = 0;
-  for (std::size_t local = 0; local < warps_.size(); ++local) {
+  std::uint64_t pending = decode_pending_mask_;
+  while (pending != 0) {
+    const std::size_t local = warp_mask::pop_first(pending);
     const std::uint64_t bit = std::uint64_t{1} << local;
-    if ((decode_pending_mask_ & bit) == 0) continue;
     const WarpSlot& slot = warps_[local];
     if (!slot.active || slot.fetched.empty()) {
       decode_pending_mask_ &= ~bit;
@@ -1426,9 +1424,7 @@ void SubCore::spinloop(engine::Cycle now) {
   // fetch slot this cycle, and a drained region must not wait for one.
   std::uint64_t candidates = spinloop_candidate_mask_;
   while (candidates != 0) {
-    std::size_t local = 0;
-    while ((candidates & (std::uint64_t{1} << local)) == 0) ++local;
-    candidates &= ~(std::uint64_t{1} << local);
+    const std::size_t local = warp_mask::pop_first(candidates);
     WarpSlot& slot = warps_[local];
     if (!slot.active) continue;
 

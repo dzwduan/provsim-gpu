@@ -250,6 +250,12 @@ void cggty_is_greedy_then_youngest(Failures& failures) {
   nvarchsim::model::LooseRoundRobinArbiter lrr;
   NVARCHSIM_CHECK(failures, lrr.select_slot(eligible, 1) == 2);
   NVARCHSIM_CHECK(failures, lrr.select_slot(eligible, 2) == 0);
+
+  const std::uint64_t sparse = (std::uint64_t{1} << 63) | (std::uint64_t{1} << 5);
+  NVARCHSIM_CHECK(failures, cggty.select_slot(sparse, 0) == 63);
+  NVARCHSIM_CHECK(failures, cggty.select_slot(sparse, 5) == 5);
+  NVARCHSIM_CHECK(failures, lrr.select_slot(sparse, 5) == 63);
+  NVARCHSIM_CHECK(failures, lrr.select_slot(sparse, 63) == 5);
 }
 
 void control_puts_a_cycle_between_producer_and_consumer(Failures& failures) {

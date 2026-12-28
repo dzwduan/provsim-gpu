@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "support/diagnostic.h"
+#include "warp_mask.h"
 
 namespace nvarchsim {
 namespace model {
@@ -482,11 +483,7 @@ void SmPipeline::release_drained(engine::Cycle now) {
     std::uint64_t candidates = drain_candidate_masks_[sub_core_index];
     drain_candidate_masks_[sub_core_index] = 0;
     while (candidates != 0) {
-      std::size_t local = 0;
-      while ((candidates & (std::uint64_t{1} << local)) == 0) {
-        ++local;
-      }
-      candidates &= ~(std::uint64_t{1} << local);
+      const std::size_t local = warp_mask::pop_first(candidates);
       SubCore& sub_core = *sub_cores_[sub_core_index];
       WarpSlot& slot = sub_core.warp(local);
       if (!slot.active) {
