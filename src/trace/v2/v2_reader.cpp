@@ -151,8 +151,8 @@ constexpr std::uint64_t kDecodedFrameCacheTargetBytes = 128ull << 20;
 class CompactAddressReader {
  public:
   CompactAddressReader()
-      : compact_(nullptr), shape_(nullptr), values_(nullptr), explicit_first_(0),
-        remaining_lanes_(0), next_lane_(0), index_(0) {}
+      : compact_(nullptr), shape_(nullptr), values_(nullptr), array_first_(0),
+        remaining_lanes_(0), index_(0) {}
 
   support::Status begin(const v2::CompactDecodedFrame* compact,
                         std::size_t descriptor, std::size_t count) {
@@ -164,13 +164,17 @@ class CompactAddressReader {
     compact_ = compact;
     shape_ = &compact->address_shapes[descriptor];
     values_ = &compact->address_values[descriptor];
-    if (shape_->representation == v2::kCompactAddressAffine) {
-      std::size_t lanes = 0;
-      for (std::uint32_t mask = shape_->lane_mask; mask != 0; mask &= mask - 1) {
-        ++lanes;
+    if (shape_->representation == v2::kCompactAddressAffine ||
+        shape_->representation == v2::kCompactAddressRelative32) {
+      if (static_cast<std::size_t>(__builtin_popcount(shape_->lane_mask)) != count) {
+        return integrity("a compact lane mask disagrees with its instruction count");
       }
-      if (lanes != count) {
-        return integrity("a compact affine address descriptor disagrees with its instruction count");
+      if (shape_->representation == v2::kCompactAddressRelative32) {
+        const std::size_t size = compact->relative_offsets.size();
+        if (values_->primary > size || count > size - values_->primary) {
+          return integrity("a compact relative address descriptor runs past its storage");
+        }
+        array_first_ = static_cast<std::size_t>(values_->primary);
       }
       remaining_lanes_ = shape_->lane_mask;
       return support::Status::ok();
@@ -179,33 +183,34 @@ class CompactAddressReader {
       return integrity("a compact decoded address descriptor has an unknown representation");
     }
     if (shape_->lane_mask != 0 || shape_->allocation_id != 0 ||
-        values_->stride != 0 ||
+        values_->stride_or_base != 0 ||
         compact->explicit_lanes.size() != compact->explicit_reserved.size() ||
         compact->explicit_lanes.size() != compact->explicit_allocations.size() ||
         compact->explicit_lanes.size() != compact->explicit_offsets.size()) {
       return integrity("a compact explicit address descriptor has inconsistent storage");
     }
-    explicit_first_ = static_cast<std::size_t>(values_->primary);
-    if (explicit_first_ > compact->explicit_lanes.size() ||
-        count > compact->explicit_lanes.size() - explicit_first_) {
+    array_first_ = static_cast<std::size_t>(values_->primary);
+    if (array_first_ > compact->explicit_lanes.size() ||
+        count > compact->explicit_lanes.size() - array_first_) {
       return integrity("a compact explicit address descriptor runs past its storage");
     }
     return support::Status::ok();
   }
 
   void next(LaneAddress* address, std::uint8_t* reserved_byte) {
-    if (shape_->representation == v2::kCompactAddressAffine) {
-      while ((remaining_lanes_ & (std::uint32_t{1} << next_lane_)) == 0) {
-        ++next_lane_;
-      }
-      address->lane = next_lane_;
+    if (shape_->representation != v2::kCompactAddressExplicit) {
+      // begin() verified exactly one set bit per address, including sparse masks.
+      address->lane = static_cast<std::uint8_t>(__builtin_ctz(remaining_lanes_));
+      remaining_lanes_ &= remaining_lanes_ - 1;
       address->allocation_id = shape_->allocation_id;
-      address->offset = values_->primary + values_->stride * index_;
+      if (shape_->representation == v2::kCompactAddressAffine) {
+        address->offset = values_->primary + values_->stride_or_base * index_;
+      } else {
+        address->offset = values_->stride_or_base + compact_->relative_offsets[array_first_ + index_];
+      }
       *reserved_byte = 0;
-      remaining_lanes_ &= ~(std::uint32_t{1} << next_lane_);
-      ++next_lane_;
     } else {
-      const std::size_t at = explicit_first_ + index_;
+      const std::size_t at = array_first_ + index_;
       address->lane = compact_->explicit_lanes[at];
       address->allocation_id = compact_->explicit_allocations[at];
       address->offset = compact_->explicit_offsets[at];
@@ -218,9 +223,8 @@ class CompactAddressReader {
   const v2::CompactDecodedFrame* compact_;
   const v2::CompactAddressShape* shape_;
   const v2::CompactAddressValues* values_;
-  std::size_t explicit_first_;
+  std::size_t array_first_;
   std::uint32_t remaining_lanes_;
-  std::uint8_t next_lane_;
   std::size_t index_;
 };
 
@@ -1577,6 +1581,7 @@ support::Status V2Reader::validate_decoded_frame(
   std::size_t canonical_at = 0;
   std::size_t address_at = 0;
   std::size_t explicit_used = 0;
+  std::size_t relative_used = 0;
   std::size_t runs = 0;
   std::uint64_t record_count = 0;
   std::uint64_t instruction_count = 0;
@@ -1624,13 +1629,20 @@ support::Status V2Reader::validate_decoded_frame(
       ++instruction_count;
       const std::size_t addr_count =
           v1::load_u16(payload + v1::kInstructionRecordAddrCount);
-      if (addr_count != 0 &&
-          decoded->address_shapes[record_address].representation ==
-              v2::kCompactAddressExplicit) {
-        if (decoded->address_values[record_address].primary != explicit_used) {
-          return integrity("a compact explicit address descriptor is out of record order");
+      if (addr_count != 0) {
+        const auto representation = decoded->address_shapes[record_address].representation;
+        const auto first = decoded->address_values[record_address].primary;
+        if (representation == v2::kCompactAddressExplicit) {
+          if (first != explicit_used) {
+            return integrity("a compact explicit address descriptor is out of record order");
+          }
+          explicit_used += addr_count;
+        } else if (representation == v2::kCompactAddressRelative32) {
+          if (first != relative_used) {
+            return integrity("a compact relative address descriptor is out of record order");
+          }
+          relative_used += addr_count;
         }
-        explicit_used += addr_count;
       }
     }
 
@@ -1749,6 +1761,7 @@ support::Status V2Reader::validate_decoded_frame(
   }
   if (canonical_at != decoded->canonical_record_bytes ||
       address_at != decoded->address_shapes.size() ||
+      relative_used != decoded->relative_offsets.size() ||
       explicit_used != decoded->explicit_lanes.size()) {
     return integrity("decoded frame " + std::to_string(frame_index) +
                      " has inconsistent compact and canonical extents");

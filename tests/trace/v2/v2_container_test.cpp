@@ -750,6 +750,59 @@ void check_file_path(Failures& failures, const ConfigTree& config, const std::st
   NVARCHSIM_CHECK_MSG(failures, is_error(absent, ids::kFileUnreadable), describe(absent));
 }
 
+// Two non-monotonic address lists in the same indexed frame. Only the
+// distance from the smallest offset has to fit in 32 bits. Crossing that
+// boundary by one byte must preserve all 64 bits through the explicit path.
+void check_relative_offset_boundary(Failures& failures, const ConfigTree& config) {
+  auto program = nvarchsim::test::sample_program();
+  program.allocations[0].length = 1ull << 36;
+  StaticTableStorage statics;
+  const Status built = nvarchsim::test::build_statics(program, 0, &statics);
+  NVARCHSIM_CHECK_MSG(failures, built.is_ok(), describe(built));
+  if (!built.is_ok()) return;
+
+  const auto poll = nvarchsim::test::sample_static_id(statics.tables(), "spin_consumer", 0x30);
+  std::uint64_t sizes[2] = {};
+  for (std::size_t variant = 0; variant < 2; ++variant) {
+    V2WriteRequest request = {};
+    request.statics = &statics;
+    request.events = nvarchsim::test::sample_events(statics.tables(), &request.warp_keys);
+    request.stages.block_index = v2::kBlockIndexSorted;
+    request.warps_per_block = 2;
+    std::uint64_t base = 1ull << 33;
+    for (auto& held : request.events) {
+      if (held.event.kind != EventKind::Instruction ||
+          held.event.instruction.static_id != poll) continue;
+      auto& row = held.event.instruction;
+      row.active_mask = row.predicate_mask = 0x80080009u;
+      row.addr_count = 4;
+      held.addrs = {{0, 1, base + 12}, {3, 1, base},
+                    {19, 1, base + 0xffffffffull + variant}, {31, 1, base + 4}};
+      base += 128;
+    }
+    std::vector<std::uint8_t> bytes;
+    const Status written = nvarchsim::trace::write_v2_container(request, &bytes);
+    NVARCHSIM_CHECK_MSG(failures, written.is_ok(), describe(written));
+    if (!written.is_ok()) return;
+    V2Reader reader(config);
+    const Status opened = reader.open_bytes(bytes, "relative offset boundary");
+    NVARCHSIM_CHECK_MSG(failures, opened.is_ok(), describe(opened));
+    if (!opened.is_ok()) return;
+    DrainedTrace expected;
+    expected.by_warp = as_drained(request).by_warp;
+    DrainedTrace retrieved;
+    retrieve_by_index(failures, &reader, &retrieved);
+    std::string difference;
+    NVARCHSIM_CHECK_MSG(failures,
+                        nvarchsim::test::drained_equal(expected, retrieved, &difference),
+                        difference);
+    sizes[variant] = reader.performance_stats().compact_decoded_bytes;
+  }
+  // Both descriptors have the same size. Each of the eight lanes saves
+  // the lane, reserved byte, allocation ID, and the upper four offset bytes.
+  NVARCHSIM_CHECK(failures, sizes[1] == sizes[0] + 8 * 8);
+}
+
 // Every admitted selection of the three byte-changing stages, over both block
 // index selections. What is checked for each is the whole obligation spec-01
 // s.7.2 and s.7.5 put on a stage:
@@ -1023,6 +1076,7 @@ int main(int argc, char** argv) {
     check_conformance(failures, reader_config, v2::kStageNull);
     check_cross_version(failures, reader_config);
     check_indexed_access(failures, reader_config);
+    check_relative_offset_boundary(failures, reader_config);
     check_index_null(failures, reader_config);
     check_stage_selections(failures, reader_config, v2::kBlockIndexSorted);
     check_stage_selections(failures, reader_config, v2::kStageNull);

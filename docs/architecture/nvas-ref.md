@@ -251,10 +251,15 @@ events are external notifications correctly superseding a later event.
 A fresh full-GPU profile on the active RTX 4090 lane is recorded in
 `docs/validation/v2-validation-context-performance.md`. The current SpMV trace
 executes 105,010,313 SM ticks, 420,036,497 sub-core issue cycles, and
-364,899,468 issue-slot reclassifications. Per-sub-core sleep while an SM remains
-runnable was inspected but not implemented because the current ownership of
-shared ports, shared pipes, external wakes, and interval accounting does not
-support that skip without new cross-component state.
+364,899,468 issue-slot reclassifications. That experiment left
+per-sub-core sleep open because shared resources still require ordered service.
+
+The current pipeline checks each sub-core's deadline in the existing rotated
+service order. A stable sub-core can skip its stages until issue, decode,
+execution or completion work is due. New trace supply, CTA barrier changes and
+memory completions can advance that deadline. Shared FP64 users, queued memory
+work and active spinloops keep their sub-core runnable. Shared port arbitration
+and whole-SM sleep accounting remain with the SM.
 
 The retained host optimizations remove diagnostic record-label construction
 from successful compact V2 validation and full-GPU indexed supply. From one

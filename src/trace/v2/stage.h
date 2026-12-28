@@ -271,10 +271,9 @@ struct DecodedFrame {
 // The indexed reader keeps instruction headers and fixed payloads in record
 // order, but does not retain the canonical 12-byte element for every lane
 // address. Most address lists are one allocation and one affine sequence over
-// their ascending lanes; those lists need one shape and one value pair. Lists
-// that do not have that form retain the three semantic fields in parallel
-// arrays. The explicit form also retains the canonical reserved byte so a
-// deferred semantic rejection has the same diagnostic as canonical decode.
+// their ascending lanes. Irregular offsets within a 32-bit span share a
+// 64-bit base. Mixed allocations, wider spans and invalid lane or reserved
+// values stay explicit so deferred validation retains its original diagnostic.
 struct CompactAddressShape {
   std::uint32_t lane_mask;
   std::uint16_t allocation_id;
@@ -282,12 +281,15 @@ struct CompactAddressShape {
 };
 
 struct CompactAddressValues {
+  // Affine rows store (first offset, stride). Other rows store the first
+  // array index and the base offset, which is zero for explicit rows.
   std::uint64_t primary;
-  std::uint64_t stride;
+  std::uint64_t stride_or_base;
 };
 
 inline constexpr std::uint8_t kCompactAddressAffine = 0;
 inline constexpr std::uint8_t kCompactAddressExplicit = 1;
+inline constexpr std::uint8_t kCompactAddressRelative32 = 2;
 
 struct CompactDecodedFrame {
   CompactDecodedFrame();
@@ -300,6 +302,7 @@ struct CompactDecodedFrame {
   std::vector<std::uint8_t> records;
   std::vector<CompactAddressShape> address_shapes;
   std::vector<CompactAddressValues> address_values;
+  std::vector<std::uint32_t> relative_offsets;
   std::vector<std::uint8_t> explicit_lanes;
   std::vector<std::uint8_t> explicit_reserved;
   std::vector<std::uint16_t> explicit_allocations;

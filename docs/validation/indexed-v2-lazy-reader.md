@@ -59,17 +59,21 @@ compact frame
     Operand:       header + complete payload
 
   address descriptors
-    affine:   lane mask + allocation + first offset + ordinal stride
-    explicit: lane[] + reserved[] + allocation[] + offset[]
+    affine:     lane mask + allocation + first offset + ordinal stride
+    relative32: lane mask + allocation + base + index into uint32 deltas
+    explicit:   lane[] + reserved[] + allocation[] + offset[]
 ```
 
-The affine representation is selected only for strictly ascending lanes, one
-allocation, zero reserved bytes, and offsets with one ordinal stride. Every
-other list uses the explicit structure. This includes non-affine offsets,
-mixed allocations, non-ascending or out-of-range lanes, and a non-zero
-reserved byte. Keeping invalid semantic values is necessary because frame
-payload validation remains deferred until first access and must emit the same
-diagnostic in the same field order.
+Both masked representations require strictly ascending lanes, a single
+allocation and zero reserved bytes. Constant strides use the affine form.
+For irregular offsets spanning at most `UINT32_MAX` bytes, the indexed reader
+stores each lane's distance from the minimum 64-bit offset in four bytes.
+A 32-lane irregular record then takes 152 bytes including the descriptor,
+down from 408 bytes with explicit addresses. The disk format is unchanged.
+
+Larger irregular spans, mixed allocations and invalid lane or reserved fields
+retain the explicit representation. This preserves the original diagnostics
+and validation order. The historical measurements below predate relative32.
 
 This representation is not universally smaller. On the supported 64-bit host
 ABI, an affine address descriptor occupies 24 bytes. Replacing `n` canonical

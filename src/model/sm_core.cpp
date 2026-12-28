@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "support/diagnostic.h"
+#include "warp_mask.h"
 
 namespace nvarchsim {
 namespace model {
@@ -482,11 +483,7 @@ void SmPipeline::release_drained(engine::Cycle now) {
     std::uint64_t candidates = drain_candidate_masks_[sub_core_index];
     drain_candidate_masks_[sub_core_index] = 0;
     while (candidates != 0) {
-      std::size_t local = 0;
-      while ((candidates & (std::uint64_t{1} << local)) == 0) {
-        ++local;
-      }
-      candidates &= ~(std::uint64_t{1} << local);
+      const std::size_t local = warp_mask::pop_first(candidates);
       SubCore& sub_core = *sub_cores_[sub_core_index];
       WarpSlot& slot = sub_core.warp(local);
       if (!slot.active) {
@@ -539,7 +536,8 @@ void SmPipeline::tick(engine::Cycle now) {
   // rotates with the cycle.
   for (std::uint32_t i = 0; i < sub_cores_.size(); ++i) {
     const std::size_t at = (now + i) % sub_cores_.size();
-    sub_cores_[at]->tick(now);
+    SubCore& core = *sub_cores_[at];
+    if (!core.skip_idle_tick(now)) core.tick(now);
   }
   release_drained(now);
 }
@@ -603,6 +601,14 @@ std::uint64_t SmPipeline::issue_cycles() const {
   std::uint64_t total = 0;
   for (const std::unique_ptr<SubCore>& sub_core : sub_cores_) {
     total += sub_core->issue_cycles();
+  }
+  return total;
+}
+
+std::uint64_t SmPipeline::skipped_sub_core_ticks() const {
+  std::uint64_t total = 0;
+  for (const auto& sub_core : sub_cores_) {
+    total += sub_core->skipped_ticks();
   }
   return total;
 }
